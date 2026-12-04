@@ -1,6 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!--
+  READING ROOM: a personal library of scientific papers, in one HTML file.
+
+  This one file is the whole app: the look (the <style> block below), the page (the <body>), and
+  the behaviour (the <script> block near the end). There is no server and no build step.
+
+  Where the papers live:
+    - In this browser (localStorage for papers, IndexedDB for PDFs), always.
+    - Chrome/Edge: also an auto-save folder the person picks (this app + reading-room-data.js + pdfs/).
+    - Any browser: also a downloaded "library file", which is a copy of this page with the papers
+      written into the two <script type="application/json"> blocks near the end of <body>.
+    - Optional: Firebase, if config.js or the Instructions tab supplies Firebase settings.
+
+  Outside services used (all free, no AI): PubMed and Crossref to fill in paper details,
+  PDF.js to read text out of PDFs, Google Fonts, and Firebase only if it is set up.
+-->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reading Room</title>
@@ -8,18 +24,34 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday: a calm personal research tool
-   IDEA a library card catalogue: every paper is an index card whose ruled header line is the accent colour (light blue by default)
-   PICTURE the drawer of cards itself, open mid-use, with search and filters above and beside it
-   COLOUR white ground, near-black ink, light blue #bfe3f2 for rules, chips, highlights and the main button; a deeper shade for links. Everyone can change it in Appearance
-   TYPE Spectral for titles (journal feel) + Inter for everything else
-   LAYOUT laptop: filters column left, card drawer right, editor slides in from the right; phone: search, folded filters, cards, full-screen editor */
+/* ===== DESIGN =====
+   Idea: a library card catalogue. Every paper is an index card whose ruled line is the accent colour.
+   Colour: white background, near-black text, one accent colour (light blue #bfe3f2 by default) for
+     lines, chips, highlights and the main button, plus a deeper shade of it for links.
+     Everyone can change the accent, light/dark and fonts in Appearance.
+   Type: Spectral for titles, IBM Plex Sans for everything else (both changeable in Appearance).
+   Layout: on a laptop, filters on the left, cards on the right, and the editor slides in from the
+     right. On a phone: search, folded filters, cards, and a full-screen editor.
+
+   ===== COLOUR VARIABLES =====
+   light-dark(a,b) picks a in light mode and b in dark mode.
+   The accent variables (--pink, --on, --hover, --pinkline, --rose, --soft) are recalculated by
+   applyPrefs() in the script from the chosen accent colour. (They are called "pink" because the
+   first version was baby pink; the default is now light blue.)
+     --pink      the accent colour itself (buttons, highlights)
+     --on        text colour that reads well on the accent (dark or white)
+     --hover     the accent, slightly darker, for hovering
+     --pinkline  a deeper accent for borders and card lines
+     --rose      an accent shade dark enough to read as link text
+     --soft      a very pale accent for backgrounds
+     --alert     red, for "Not saved" and unsaved-changes dots */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#14171b);--ink:light-dark(#1f2328,#eef1f4);--mut:light-dark(#5f6670,#a9b0b8);--line:light-dark(#e3e6ea,#2f353c);--card:light-dark(#ffffff,#1b1f24);--soft:light-dark(#f2f9fc,#34373e);--pink:#bfe3f2;--pinkline:light-dark(#acccda,#a2c1ce);--rose:light-dark(#607279,#bfe3f2);--ok:light-dark(#2f6b4f,#8fd1ad);--warn:light-dark(#8a4b12,#f0c08a);--alert:light-dark(#c0262d,#ff8f8f);--on:#1f171c;--hover:#b0d1df;--fh:'Spectral',Georgia,serif;--ft:'IBM Plex Sans',system-ui,sans-serif}
 /* light until the page says otherwise; "Match my computer" follows the computer's light/dark setting */
 :root{color-scheme:light}
 :root[data-theme=system]{color-scheme:light dark}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
+/* ===== BASICS ===== */
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -28,6 +60,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--rose)}
 :focus-visible{outline:3px solid var(--pinkline);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+/* ===== HEADER: library name, paper count, save note, top buttons ===== */
 .top{border-bottom:1px solid var(--line)}
 .top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:22px 14px}
 /* row 1: the name on one line; row 2: count, save note, buttons, all centred on one line */
@@ -35,11 +68,13 @@ a{color:var(--rose)}
 h1{font:600 clamp(32px,4.4vw,46px)/1.05 var(--fh);letter-spacing:-.02em;margin:0}
 .count{color:var(--mut);margin:0;font-size:15px;flex:2 1 0;max-width:max-content;min-width:120px}
 .grow{flex:1}
+/* the save note ("Not saved to a file yet", "Auto-saving to …") with a coloured dot in front */
 .state{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line)}
 .state[data-kind=ok]::before{background:var(--ok)}
 .state[data-kind=warn]{color:var(--alert);white-space:normal;font-size:15px;font-weight:600}
 .state[data-kind=warn]::before{background:var(--alert);width:9px;height:9px}
+/* ===== BUTTONS: .pri = main (accent) button, .quiet = text-only, .danger/.armed = delete and its "Confirm" state ===== */
 .btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;white-space:nowrap}
 .btn:hover{border-color:var(--pinkline)}
 .btn.pri{background:var(--pink);border-color:var(--pink);color:var(--on)}
@@ -47,6 +82,7 @@ h1{font:600 clamp(32px,4.4vw,46px)/1.05 var(--fh);letter-spacing:-.02em;margin:0
 .btn.quiet{background:none;border-color:transparent;color:var(--mut)}
 .btn.danger{color:light-dark(#9b2335,#ff9aa8)}
 .btn.armed{background:light-dark(#9b2335,#ff9aa8);color:var(--bg);border-color:transparent}
+/* ===== SEARCH ROW: search box, "search in", sort, Cards/List, Select ===== */
 .searchrow{display:flex;gap:10px;flex-wrap:wrap;padding-block:20px 4px}
 .search{flex:1 1 320px;position:relative}
 .search input{width:100%;height:52px;border:1.5px solid var(--line);border-radius:12px;padding:0 16px 0 46px;font-size:17px;background:var(--card)}
@@ -54,6 +90,7 @@ h1{font:600 clamp(32px,4.4vw,46px)/1.05 var(--fh);letter-spacing:-.02em;margin:0
 .search svg{position:absolute;left:16px;top:17px;width:18px;height:18px;color:var(--mut)}
 select{height:52px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);font-size:16px}
 .active{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:36px;font-size:14px;color:var(--mut)}
+/* ===== MAIN LAYOUT: filter column (left) and papers (right) ===== */
 .layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;padding-block:10px 64px}
 details.side>summary{display:none}
 .side h2{font:600 14px/1.3 var(--ft);color:var(--mut);margin:20px 0 8px}
@@ -68,6 +105,7 @@ details.side>summary{display:none}
 .seg button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
 .seg button.on{background:var(--pink);border-color:var(--pink);color:var(--on)}
 .faint{color:var(--mut);font-size:14px;margin:4px 0}
+/* ===== PAPER CARDS ===== */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px;align-content:start}
 .card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 18px 16px;position:relative;box-shadow:0 1px 0 var(--line)}
 .card::before{content:"";position:absolute;left:0;right:0;top:40px;height:2px;background:var(--pinkline)}
@@ -106,6 +144,7 @@ mark{background:var(--pink);color:var(--on);border-radius:3px;padding:0 2px}
 .links .unproj{margin-left:auto}
 .empty{grid-column:1/-1;border:2px dashed var(--pinkline);border-radius:12px;padding:36px 24px;text-align:center;background:var(--soft)}
 .empty h3{font:600 22px/1.2 var(--fh);margin:0 0 8px}
+/* ===== EDITOR PANEL: slides in from the right to add or edit a paper; .scrim dims the page behind it ===== */
 .scrim{position:fixed;inset:0;background:rgb(20 24 30/.35);z-index:9}
 .panel{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:10;box-shadow:-10px 0 36px rgb(40 10 25/.14);animation:slide .22s ease-out}
 @keyframes slide{from{transform:translateX(28px)}}
@@ -136,9 +175,11 @@ textarea.in{resize:vertical;line-height:1.5}
 .chip button{border:0;background:none;cursor:pointer;width:26px;height:26px;border-radius:50%;color:inherit;font-size:16px;line-height:1}
 .chip button:hover{background:light-dark(hsl(var(--h) 70% 82%),hsl(var(--h) 35% 36%))}
 .note{font-size:13px;color:var(--mut);margin:6px 0 0}
+/* the small message that pops up at the bottom ("Added to your library", with Undo when it applies) */
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 18px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:20;max-width:calc(100% - 32px);font-size:15px}
 .toast button{background:var(--pink);color:var(--on);border:0;border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;font-weight:600}
 .copybox{width:100%;min-height:90px;margin-top:8px}
+/* bar asking "This paper is not saved yet" when closing a new paper; .dup is the "Already in your library" notice */
 .unsaved{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;background:var(--pink);color:var(--on);font-weight:500}
 .unsaved[hidden]{display:none}
 .unsaved span{margin-right:auto}
@@ -160,11 +201,13 @@ textarea.in{resize:vertical;line-height:1.5}
 .row .linkbtn{white-space:nowrap}
 /* header: the save note sits centred in the space between the title block and the buttons */
 .top .state{flex:1 1 0;min-width:90px;justify-content:center;text-align:center;padding-inline:12px}
+/* Cards / List switch */
 .viewseg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;height:52px;flex:none}
 .viewseg button{display:flex;align-items:center;gap:7px;border:0;background:var(--card);padding:0 14px;cursor:pointer;font-size:15px;color:var(--mut)}
 .viewseg button+button{border-left:1.5px solid var(--line)}
 .viewseg button[aria-pressed=true]{background:var(--pink);color:var(--on)}
 .viewseg svg{width:16px;height:16px;fill:currentColor}
+/* ===== POP-UP MENUS (Save, Appearance) and the Appearance controls ===== */
 .pop{position:fixed;top:12px;right:max(12px,env(safe-area-inset-right,0px));width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;z-index:15;background:var(--bg);border:1px solid var(--line);border-top:5px solid var(--pink);border-radius:14px;padding:6px 18px 18px;box-shadow:0 14px 40px rgb(30 10 25/.18)}
 .poph{display:flex;align-items:center;justify-content:space-between}
 .poph h2{font:600 24px/1.2 var(--fh);margin:8px 0}
@@ -178,6 +221,7 @@ textarea.in{resize:vertical;line-height:1.5}
 .sample{margin:12px 0 0;padding:12px;border-radius:10px;background:var(--soft)}
 .sample b{display:block;font:600 18px/1.3 var(--fh);margin-bottom:4px}
 .sample span{font-size:14px;color:var(--mut)}
+/* ===== LIST VIEW: one row per paper ===== */
 .cards.list{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
 .row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 16px;align-items:start;padding:12px 16px;border-top:1px solid var(--line);border-left:4px solid transparent}
 .row:first-child{border-top:0}
@@ -193,6 +237,7 @@ textarea.in{resize:vertical;line-height:1.5}
 .row .rside .tags{justify-content:flex-end;max-width:260px}
 .row .st{margin:0}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.row .rside{align-items:flex-start;flex-direction:row;flex-wrap:wrap}.row .rside .tags{justify-content:flex-start}.viewseg button{padding:0 10px}}
+/* top-right buttons (Instructions, Save, Appearance, Sign out) and the Firebase sign-in box */
 .tools{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
 .tools .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;min-height:44px;margin:0;padding:0 12px;font:500 15px/1 var(--ft);cursor:pointer}
 .signin{grid-column:1/-1;border:1px solid var(--line);border-top:5px solid var(--pink);border-radius:12px;padding:36px 24px;text-align:center}
@@ -216,7 +261,7 @@ h1 .namebtn{all:unset;cursor:text;border-radius:6px;border-bottom:2px dashed tra
 h1 .namebtn:hover{border-bottom-color:var(--pinkline)}
 h1 .namebtn:focus-visible{outline:3px solid var(--pinkline);outline-offset:3px}
 .namein{font:inherit;letter-spacing:inherit;width:min(560px,100%);height:1.05em;line-height:1.05;display:block;border:0;border-bottom:2px solid var(--pinkline);background:none;padding:0;outline:none}
-/* Library / Instructions tabs */
+/* ===== TABS: Library, one tab per project, "+ New project" ===== */
 .tabs{display:flex;gap:4px;align-items:flex-end;border-bottom:1px solid var(--line);margin-top:14px;overflow-x:auto;scrollbar-width:thin}
 .projtabs{display:contents}
 .tabs button{flex:none;border:0;background:none;cursor:pointer;padding:10px 14px;font-size:16px;font-weight:500;color:var(--mut);border-bottom:3px solid transparent;border-radius:8px 8px 0 0;white-space:nowrap}
@@ -229,6 +274,7 @@ h1 .namebtn:focus-visible{outline:3px solid var(--pinkline);outline-offset:3px}
 body.dragging .tabs [data-proj]:not([data-proj=""]){background:var(--soft);outline:2px dashed var(--pinkline);outline-offset:-4px}
 .tabs [data-proj].over{background:var(--pink)!important;color:var(--on)!important}
 .card[draggable=true],.row[draggable=true]{cursor:grab}
+/* bar above an open project (name, Rename, Delete) and the project buttons in the editor */
 .projbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:18px 0 0}
 .projbar h2{font:600 26px/1.2 var(--fh);margin:0}
 .projbar .in{width:min(360px,100%);font:600 20px/1.2 var(--fh)}
@@ -267,6 +313,7 @@ body.dragging .tabs [data-proj]:not([data-proj=""]){background:var(--soft);outli
 .help pre code{background:none;padding:0}
 .help kbd{font:500 .9em var(--ft);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
 #fbConfig{font:14px/1.45 ui-monospace,Consolas,monospace;min-height:150px}
+/* ===== SMALLER SCREENS: below 820px the filters fold into a "Filters" box above the papers ===== */
 @media(max-width:820px){
 .layout{grid-template-columns:minmax(0,1fr);gap:8px}
 details.side{border:1px solid var(--line);border-radius:12px;padding:0 14px}
@@ -283,6 +330,7 @@ details.side[open]{padding-bottom:14px}
 </style>
 </head>
 <body>
+<!-- ===== HEADER: library name (click to rename), paper count, save note, top buttons ===== -->
 <header class="top"><div class="wrap">
   <h1><button type="button" class="namebtn" id="nameBtn" title="Click to rename">Reading Room</button><input class="namein" id="nameIn" maxlength="60" aria-label="Library name" hidden></h1>
   <p class="count" id="count">Opening your library…</p>
@@ -297,13 +345,16 @@ details.side[open]{padding-bottom:14px}
 </div></header>
 
 <main class="wrap">
+  <!-- ===== TABS: Library (every paper), then one tab per project (filled in by renderTabs) ===== -->
   <nav class="tabs" id="tabs" aria-label="Library and projects">
     <button type="button" id="tabLib" data-proj="" aria-current="page">Library <span class="tn" id="tabLibN"></span></button>
     <span id="projTabs" class="projtabs"></span>
     <button type="button" class="newproj" id="newProjBtn">+ New project</button>
     <input class="in newprojin" id="newProjIn" maxlength="60" placeholder="Project name, then Enter" aria-label="New project name" hidden>
   </nav>
+  <!-- ===== LIBRARY VIEW: shown for the Library tab and for project tabs ===== -->
   <div id="libView">
+  <!-- name, Rename and Delete for the open project (hidden on the Library tab) -->
   <div class="projbar" id="projBar" hidden>
     <span class="faint">Project</span>
     <h2 id="projName"></h2><input class="in" id="projNameIn" maxlength="60" aria-label="Project name" hidden>
@@ -334,8 +385,10 @@ details.side[open]{padding-bottom:14px}
     </div>
     <button class="btn selbtn" id="selectBtn" type="button" aria-pressed="false" title="Tick papers to export them or add them to a project">Select and/or export</button>
   </div>
+  <!-- the filters in use ("Author: Stevens · Clear all") -->
   <div class="active" id="active"></div>
 
+  <!-- filters on the left (status, authors, tags) and the papers on the right; all filled in by render() -->
   <div class="layout">
     <details class="side" id="filt">
       <summary>Filters <span id="filtCount"></span></summary>
@@ -352,6 +405,7 @@ details.side[open]{padding-bottom:14px}
   </div>
   </div>
 
+  <!-- ===== INSTRUCTIONS: shown instead of the library when the Instructions button is on ===== -->
   <article class="help" id="helpView" hidden>
     <p style="margin-top:18px"><button class="btn" type="button" id="helpBack">← Back to your library</button></p>
     <ul class="toc">
@@ -470,7 +524,7 @@ details.side[open]{padding-bottom:14px}
 
     <h2 id="h-firebase">Connect to Firebase for free storage (optional)</h2>
     <p>Firebase is Google's free online database. Use it if you want your library to sync by itself between computers and your phone, with Google sign-in, instead of saving to a folder or file. It takes about 20 minutes. PDFs stay on each computer.</p>
-    <div class="box">Google sign-in only works when Reading Room is on a website, not when it is opened as a file from your computer. Step 6 puts it on a free GitHub Pages website.</div>
+    <div class="box">Do these steps on the Reading Room website (the link you open it from), not in a copy opened as a file from your computer: Google sign-in only works on a website. You make your <b>own</b> Firebase project, so your papers are only in your account. Nobody else, including whoever runs this website, can see them.</div>
     <ol>
       <li>Go to <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a>, click <b>Create a project</b> and give it a name. Google Analytics is not needed.</li>
       <li><b>Build › Authentication › Get started › Sign-in method › Google › Enable</b>, pick your support email and save.</li>
@@ -488,9 +542,8 @@ service cloud.firestore {
 }</code></pre>
         <button class="btn" type="button" id="copyRules">Copy the rules</button></li>
       <li><b>Project settings</b> (gear icon) <b>› Your apps › Web (&lt;/&gt;)</b>. Register the app with any nickname (skip Firebase Hosting). Copy the <code>firebaseConfig = { … }</code> block it shows.</li>
-      <li>Put Reading Room on GitHub Pages: make a new GitHub repository, upload this app's HTML file renamed to <code>index.html</code>, then <b>Settings › Pages › Deploy from a branch › main › Save</b>. A minute later it is at <code>https://YOUR-USERNAME.github.io/REPOSITORY-NAME/</code>.</li>
-      <li>Back in Firebase: <b>Authentication › Settings › Authorized domains › Add domain</b>, and add <code>YOUR-USERNAME.github.io</code>.</li>
-      <li>Open your GitHub Pages site, come to this Instructions tab, paste the <code>firebaseConfig</code> block below and click <b>Connect</b>. Then sign in with Google.</li>
+      <li>Back in Firebase: <b>Authentication › Settings › Authorized domains › Add domain</b>, and add this website's address: <code id="siteHost">the part of the address bar before the first /, for example name.github.io</code>. This lets Google sign-in work here.</li>
+      <li>Paste the <code>firebaseConfig</code> block in the box below and click <b>Connect</b>. Then sign in with Google.</li>
       <li>To bring your papers along, first <b>Save › Download backup (.json)</b> from where they are now. After signing in, use <b>Save › Open a backup or library file</b>.</li>
     </ol>
     <label for="fbConfig">Your firebaseConfig</label>
@@ -508,6 +561,7 @@ service cloud.firestore {
   </article>
 </main>
 
+<!-- ===== SELECTION BAR: along the bottom while "Select and/or export" is on ===== -->
 <div class="selbar" id="selbar" hidden role="region" aria-label="Selected papers">
   <div class="wrap selin">
     <b id="selCount" aria-live="polite">0 selected</b>
@@ -526,6 +580,7 @@ service cloud.firestore {
   </div>
 </div>
 
+<!-- ===== SAVE OR IMPORT menu (Save button) ===== -->
 <div class="pop" id="savePop" hidden role="dialog" aria-labelledby="saveTitle">
   <div class="poph"><h2 id="saveTitle">Save or import</h2><button class="btn quiet" id="saveClose" type="button">Done</button></div>
   <p class="savestat" id="saveStat"></p>
@@ -553,6 +608,7 @@ service cloud.firestore {
   <p class="note" style="margin-top:14px"><button type="button" class="linkbtn" data-help="h-save">How saving works</button> · <button type="button" class="linkbtn" data-help="h-import">How to export from EndNote or Zotero</button></p>
 </div>
 
+<!-- ===== APPEARANCE menu ===== -->
 <div class="pop" id="appear" hidden role="dialog" aria-labelledby="appearTitle">
   <div class="poph"><h2 id="appearTitle">Appearance</h2><button class="btn quiet" id="appearClose" type="button">Done</button></div>
   <h3>Theme color</h3>
@@ -571,6 +627,7 @@ service cloud.firestore {
   <p class="sample" id="fontSample"><b>Single-cell RNA sequencing of microglia</b><span>Hammond, Dufort … Stevens · Immunity 2019. Notes, authors and buttons use the text font.</span></p>
   <button class="btn" id="appearReset" type="button" style="margin-top:14px">Reset to default</button>
 </div>
+<!-- ===== EDITOR PANEL: add a paper, or see and edit one (opened by clicking a title) ===== -->
 <div class="scrim" id="scrim" hidden></div>
 <aside class="panel" id="panel" hidden aria-labelledby="pTitle" role="dialog">
   <div class="ph"><h2 id="pTitle">Add a paper</h2><button class="btn quiet" id="closeBtn" type="button">Close</button></div>
@@ -590,6 +647,7 @@ service cloud.firestore {
       <span id="dupText"></span>
       <button class="btn" id="dupOpen" type="button">Open it</button>
     </div>
+    <!-- the paper's fields; each input's id is "f_" + the field name stored on the paper -->
     <form id="form" autocomplete="off">
       <label for="f_title">Title</label>
       <textarea class="in" id="f_title" rows="2"></textarea>
@@ -654,6 +712,7 @@ service cloud.firestore {
   </div>
   <p class="preview" id="citePreview" aria-live="polite"></p>
 </aside>
+<!-- pop-up message at the bottom of the page (see toast() in the script) -->
 <div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastBtn" type="button" hidden>Undo</button></div>
 
 <!-- A downloaded library file carries its papers (and PDFs) in these two blocks. -->
@@ -663,14 +722,45 @@ service cloud.firestore {
 <script src="reading-room-data.js"></script>
 <script src="config.js"></script>
 <script>
+/* ===================================================================================
+   READING ROOM: the app's behaviour.
+
+   A PAPER is stored as an object keyed by its id ("p" + time + random letters):
+     title, authors[] ("Last, First"), corresponding[] (names, shown in bold), journal, year,
+     volume, pages, doi, pmid, url, abstract, notes, tags[], status ('to-read'|'reading'|'read'),
+     projects[] (project ids), pdf ({name,size} or null; the file itself is in IndexedDB),
+     added and edited (times in milliseconds; "edited" decides which copy wins when two copies meet).
+
+   MODES (the variable `mode`):
+     'loading'  before anything is ready
+     'local'    papers in this browser, plus an optional auto-save folder or library file
+     'firebase' papers in the person's own Firebase project (when config.js or Instructions sets it up)
+
+   SECTIONS, in order:
+     setup and small helpers · storage (browser and Firebase) · projects · merging copies ·
+     folder auto-save · one-file save · save status · backups · library name · tabs and projects ·
+     Firebase settings · appearance · search and filters · drawing cards and lists · events ·
+     select and export · toast · PDFs · editor panel · citations · autofill (PubMed, Crossref, PDF) ·
+     importing whole libraries · start-up
+
+   Everything sits inside one { } block so none of these names leak into the page's global scope.
+   =================================================================================== */
 {
+// $('#id') is a short way to find one element on the page
 const $=s=>document.querySelector(s);
-// Take the carried data out first, then keep a clean copy of this page to write into library files and folders
+// Take the carried data out first, then keep a clean copy of this page to write into library files and folders.
+// FILE_LIB:   papers inside a downloaded library file (the #rr-data block)
+// FILE_PDFS:  PDFs inside a downloaded library file (the #rr-pdfs block), as base64 text
+// FOLDER_LIB: papers from reading-room-data.js, when this page was opened from an auto-save folder
+// APP_SRC:    this page's own HTML with those blocks emptied; it is the template for every saved copy
 const readJSON=s=>{try{return s&&s.trim()?JSON.parse(s):null;}catch(e){console.error('Could not read the saved data in this file',e);return null;}};
 const FILE_LIB=readJSON($('#rr-data').textContent),FILE_PDFS=readJSON($('#rr-pdfs').textContent);
 const FOLDER_LIB=window.READING_ROOM_DATA&&typeof window.READING_ROOM_DATA==='object'?window.READING_ROOM_DATA:null;
 $('#rr-data').textContent='';$('#rr-pdfs').textContent='';
 const APP_SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+// esc: make text safe to put inside HTML (so a title with < or & cannot break the page)
+// norm: lower-case and remove accents, for matching ("Müller" finds "muller")
+// reEsc: make text safe to use inside a regular expression
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -679,21 +769,35 @@ const STATUS={'to-read':'To read','reading':'Reading','read':'Read'};
 const TAG_HUES=[350,25,48,85,125,165,190,215,240,265,290,320];
 function tagHue(t){let h=0;for(const c of norm(t))h=(h*31+c.charCodeAt(0))>>>0;return TAG_HUES[h%TAG_HUES.length];}
 const tagStyle=t=>`style="--h:${tagHue(t)}"`;
+// F holds what is being searched and filtered right now:
+//   q = search words, scope = where to search ('all'|'notes'|'authors'|'title'), author = author filter,
+//   tags = tag filters (all must match), status = reading-status filter, sort = order, project = open project id ('' = Library)
 const F={q:'',scope:'all',author:'',tags:new Set(),status:'all',sort:'added',project:''};
 // The papers on the open tab: all of them in Library, or one project's
 const scoped=()=>F.project?papers.filter(p=>(p.projects||[]).includes(F.project)):papers;
+// LS: the localStorage key that holds all papers in browser mode
 const LS='paper-library-v1';
+// papers:    every paper as a list, each with its id (what the screen draws from)
+// mode:      'loading' | 'local' | 'firebase' (see the top of this script)
+// col:       the Firebase collection of the signed-in person's papers (null when not using Firebase)
+// local:     in browser mode, the papers as {id: paper}, exactly as kept in localStorage
+// connected: true once Firebase has answered from the internet (not just from its offline copy)
 let papers=[],mode='loading',col=null,local={},connected=false;
 
 // ---------- storage: Firebase when it is set up, otherwise this browser (plus a folder or file you save to) ----------
+// localStorage can be blocked (private windows, strict settings); these never throw
 const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+// Firebase settings come from config.js (window.PAPER_LIBRARY_FIREBASE) or, failing that,
+// from settings pasted into the Instructions tab and kept in this browser under FB_KEY
 const FB_KEY='reading-room-firebase';
 const storedFb=()=>{try{return JSON.parse(lsGet(FB_KEY)||'null');}catch(e){return null;}};
 const CFG=window.PAPER_LIBRARY_FIREBASE||storedFb();
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
 let auth=null,unsub=null;
+// setState: the note in the header. k = 'ok' (green dot), 'warn' (red, larger) or '' (grey)
 const setState=(t,k)=>{const e=$('#state');e.textContent=t;e.dataset.kind=k||'';};
+// rebuild the `papers` list from the `local` store
 const fromLocal=()=>{papers=Object.entries(local).map(([id,v])=>({...v,id}));};
 // Bookkeeping for browser mode: deleted ids (so a deletion carries over to other copies), last change, last save to a folder or file
 const K_TOMB='paper-library-deleted',K_CHANGED='paper-library-changed',K_SYNCED='paper-library-synced',K_HOW='paper-library-synced-how';
@@ -702,8 +806,12 @@ let changedAt=+lsGet(K_CHANGED)||0,syncedAt=+lsGet(K_SYNCED)||0,syncedHow=lsGet(
 const saveTomb=()=>lsSet(K_TOMB,JSON.stringify(tomb));
 // Unsaved: changed since the last save to a folder or file, or papers that were never saved anywhere
 const dirty=()=>mode==='local'&&(changedAt>syncedAt||(!syncedAt&&papers.length>0));
+// markChanged: something in the library changed (starts a folder auto-save, updates the header note)
+// markSynced:  the library was just written to a folder or a library file
 function markChanged(){changedAt=Date.now();lsSet(K_CHANGED,String(changedAt));folderQueue();saveState();}
 function markSynced(how){syncedAt=Date.now();syncedHow=how;lsSet(K_SYNCED,String(syncedAt));lsSet(K_HOW,how);saveState();}
+// Start in browser mode: read the papers kept in this browser, then take in any papers carried by
+// the library file or folder this page was opened from
 function useLocal(){
   mode='local';col=null;
   try{local=JSON.parse(localStorage.getItem(LS)||'{}')||{};}catch(e){local={};}
@@ -715,12 +823,14 @@ function useLocal(){
   if(FILE_PDFS)importPdfs(FILE_PDFS);
   render();saveState();folderStart();
 }
+// Write every paper to localStorage. Throws if the browser refuses (full, or blocked).
 function saveLocal(){
   try{localStorage.setItem(LS,JSON.stringify(local));}
   catch(e){setState('This browser is not keeping saved data.','warn');throw {code:'browser-storage-blocked',message:String(e&&e.name||e)};}
 }
 // The paper is stored before the list is redrawn, so a drawing problem is not reported as a failed save
 const safeRender=()=>{try{render();}catch(e){console.error('Redraw failed',e);}};
+// Store one paper (new or changed). If the browser refuses, the old version is put back and the error is passed on.
 async function put(id,obj){
   if(mode==='firebase'){if(!col)throw {code:'signed-out'};await col.doc(id).set(obj);return;}
   const before=local[id];local[id]=obj;
@@ -741,6 +851,7 @@ async function putMany(entries){
   try{saveLocal();}catch(e){local=before;throw e;}
   saveTomb();fromLocal();safeRender();markChanged();
 }
+// Delete one paper. In browser mode a "tombstone" (id + time) is kept so the deletion also reaches other copies.
 async function remove(id){
   if(mode==='firebase'){if(!col)throw {code:'signed-out'};await col.doc(id).delete();return;}
   delete local[id];saveLocal();tomb[id]=Date.now();saveTomb();fromLocal();safeRender();markChanged();
@@ -756,6 +867,7 @@ const PROJ_KEY='reading-room-projects';
 let projects=[];
 const liveProjects=()=>projects.filter(j=>j&&!j.deleted).sort((a,b)=>(a.added||0)-(b.added||0));
 const projById=id=>liveProjects().find(j=>j.id===id);
+// liveProjects: projects that are not deleted, oldest first (the tab order)
 function loadLocalProjects(){try{const v=JSON.parse(lsGet(PROJ_KEY)||'[]');projects=Array.isArray(v)?v:[];}catch(e){projects=[];}}
 async function saveProjects(){
   if(mode==='firebase'){if(!col)throw {code:'signed-out'};await col.doc('_projects').set({kind:'projects',list:projects});return;}
@@ -773,21 +885,26 @@ function mergeProjects(list){
   }
   return ch;
 }
-// Combine another copy of the library with this one: for each paper the newer edit wins, and deletions carry over
+// Combine another copy of the library with this one: for each paper the newer edit wins, and deletions carry over.
+// `lib` is a library object (from a library file, a folder's data file or a backup). Also brings in the
+// library's name, projects and appearance when they are newer. Returns how many things changed.
 function mergeIn(lib){
   if(mode!=='local'||!lib||typeof lib!=='object')return 0;
   let src=lib.papers||{};
   if(Array.isArray(src)){const o={};for(const p of src)if(p&&p.id)o[p.id]=p;src=o;}
+  // del: every deletion known to either copy (the later time if both deleted it)
   const del={...tomb};
   for(const [id,t] of Object.entries(lib.deleted||{}))if(+t&&(!del[id]||del[id]<+t))del[id]=+t;
   let n=0;
   for(const [id,raw] of Object.entries(src)){
     if(!raw||typeof raw!=='object'||typeof raw.title!=='string'||!/^[\w-]{1,80}$/.test(id))continue;
     const {id:_,...p}=raw;
+    // skip a paper that was deleted after its last edit; take it if it is new here or newer than ours
     if(del[id]&&del[id]>=(p.edited||0))continue;
     const have=local[id];
     if(!have||(p.edited||0)>(have.edited||0)){local[id]=p;n++;}
   }
+  // remove our papers that the other copy deleted after our last edit
   for(const id of Object.keys(local))if(del[id]&&del[id]>=(local[id].edited||0)){delete local[id];n++;}
   const tombChanged=JSON.stringify(del)!==JSON.stringify(tomb);
   tomb=del;if(tombChanged)saveTomb();
@@ -797,7 +914,12 @@ function mergeIn(lib){
   if(n){try{saveLocal();}catch(e){}fromLocal();safeRender();}
   return n;
 }
+// ---------- Firebase (only when settings exist) ----------
+// addScript: load another script file from the internet, and wait for it
 const addScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);});
+// Start in Firebase mode: load Firebase, wait for Google sign-in, then keep `papers` in step with the
+// person's papers in Firestore (users/{their id}/papers). onSnapshot redraws whenever anything changes there,
+// including changes made on another computer.
 async function useFirebase(){
   mode='firebase';setState('Connecting…');saveState();
   try{for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'])await addScript(FB+f);}
@@ -813,7 +935,8 @@ async function useFirebase(){
     col=fs.collection('users').doc(u.uid).collection('papers');
     setState('Loading your library…');
     unsub=col.onSnapshot(snap=>{
-      // the project list is kept as one extra document, "_projects", next to the papers
+      // the project list and the appearance are kept as extra documents, "_projects" and "_appearance",
+      // next to the papers; any document whose id starts with "_" is not a paper
       const ap=snap.docs.find(x=>x.id==='_appearance');if(ap)adoptPrefs(ap.data());
       const pj=snap.docs.find(x=>x.id==='_projects');projects=pj&&Array.isArray(pj.data().list)?pj.data().list:[];
       papers=snap.docs.filter(x=>!x.id.startsWith('_')).map(x=>({...x.data(),id:x.id}));
@@ -825,24 +948,31 @@ async function useFirebase(){
   });
 }
 async function signIn(){
-  if(location.protocol==='file:'){toast('Google sign-in only works on a website. See Instructions › Connect to Firebase, step 6.');return;}
+  if(location.protocol==='file:'){toast('Google sign-in only works on a website. Open Reading Room from its web link to sign in.');return;}
   try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());}
-  catch(e){if(e.code!=='auth/popup-closed-by-user')toast(e.code==='auth/unauthorized-domain'?'This web address is not in Firebase\'s authorized domains (Instructions › Connect to Firebase, step 7).':'Sign-in failed: '+(e.code||'error'));}
+  catch(e){if(e.code!=='auth/popup-closed-by-user')toast(e.code==='auth/unauthorized-domain'?'This web address is not in Firebase\'s authorized domains (Instructions › Connect to Firebase, step 6).':'Sign-in failed: '+(e.code||'error'));}
 }
 $('#signOutBtn').addEventListener('click',()=>auth&&auth.signOut());
 
 // ---------- saving to a folder (Chrome, Edge) ----------
 // The folder holds the app, reading-room-data.js with the papers, and pdfs/. Every change is written a moment later.
+// canFolder: only Chrome and Edge (on a website, or some local files) can be given a folder to write to.
+// dir: the chosen folder. folderState: 'none' | 'ok' | 'needs-permission' (the browser wants the person's OK again) | 'error'.
+// folderT: timer for the next auto-save. folderChain: makes saves run one after another, never two at once.
 const canFolder=typeof window.showDirectoryPicker==='function';
 let dir=null,folderState='none',folderErr='',folderT=null,folderChain=Promise.resolve();
 const DATA_FILE='reading-room-data.js';
+// fileBase: the library name, made safe to use as a file name
 const fileBase=()=>libName().replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'').replace(/\s+/g,' ').trim().slice(0,60)||'Reading Room';
 async function writeFile(d,name,blob){const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();}
+// reading-room-data.js is "window.READING_ROOM_DATA = {...};" — this pulls out the {...} part
 function parseDataJs(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');return a>=0&&b>a?readJSON(t.slice(a,b+1)):null;}
 async function readFolderLib(){
   try{const f=await (await dir.getFileHandle(DATA_FILE)).getFile();return parseDataJs(await f.text());}
   catch(e){if(e&&e.name==='NotFoundError')return null;throw e;}
 }
+// folderQueue: save to the folder 1.2 seconds after the last change (so typing doesn't write on every key)
+// folderSync:  save now, after any save already running. full = also rewrite the app's HTML file.
 function folderQueue(){
   if(!dir||folderState!=='ok')return;
   clearTimeout(folderT);folderT=setTimeout(()=>{folderT=null;folderSync(false);},1200);
@@ -883,7 +1013,9 @@ async function writeFolder(full){
     saveState();
   }
 }
+// The chosen folder is remembered in IndexedDB ("meta" store), so auto-save resumes next time
 const META=(m,fn)=>PDFS.run(m,fn,'meta');
+// On start-up: if a folder was chosen before, save to it again (or ask to reconnect if the browser wants permission)
 async function folderStart(){
   if(!canFolder||mode!=='local')return;
   let h=null;try{h=await META('readonly',s=>s.get('folder'));}catch(e){}
@@ -912,6 +1044,9 @@ async function stopFolder(){
 }
 
 // ---------- saving as one file (any browser) ----------
+// A library file is this page (APP_SRC) with the library written into the #rr-data block and,
+// if wanted, every PDF (as base64 text) into the #rr-pdfs block. Opening it brings everything back.
+// blobB64: a file as base64 text. forScript: stops the data from accidentally closing its script block.
 const blobB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(b);});
 const forScript=s=>s.replace(/</g,'\\u003c');
 async function buildLibraryFile(withPdfs){
@@ -925,6 +1060,7 @@ async function buildLibraryFile(withPdfs){
     .replace('<script type="application/json" id="rr-data"><\/script>',()=>`<script type="application/json" id="rr-data">${forScript(JSON.stringify(lib))}<\/script>`)
     .replace('<script type="application/json" id="rr-pdfs"><\/script>',()=>`<script type="application/json" id="rr-pdfs">${withPdfs?forScript(JSON.stringify(pd)):''}<\/script>`);
 }
+// Make the browser download some data as a file
 function download(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
@@ -952,7 +1088,9 @@ async function importPdfs(map,only){
 }
 
 // ---------- save state: header note, Save button dot, Save menu ----------
+// when: a time as "3:42 PM" if today, otherwise "4 Dec"
 const when=t=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{day:'numeric',month:'short'});};
+// Update the header note and the red dot on Save to say whether everything is saved
 function saveState(){
   const btn=$('#saveMenuBtn');
   if(mode!=='local'){btn.classList.remove('dirty');renderSavePop();return;}
@@ -967,6 +1105,7 @@ function saveState(){
   else{t=`Saved to your ${syncedHow==='folder'?'folder':'library file'} · ${when(syncedAt)}`;k='ok';}
   setState(t,k);renderSavePop();
 }
+// Fill in the Save menu: the status line, and which save options this browser can offer
 function renderSavePop(){
   const loc=mode==='local',d=dirty(),st=$('#saveStat');
   $('#folderBox').hidden=!loc;$('#fileBox').hidden=!loc&&mode!=='firebase';
@@ -1002,6 +1141,8 @@ $('#exportBtn').addEventListener('click',()=>{
   download(new Blob([JSON.stringify({app:'reading-room',version:2,exported:today(),name:libName(),appearance:P,projects,papers},null,2)],{type:'application/json'}),`${fileBase()} backup ${today()}.json`);
   toast(`Backed up ${papers.length} papers (PDFs are not in .json backups)`);
 });
+// "Open a backup or library file": accepts a library .html file, a folder's reading-room-data.js, or a .json backup.
+// Papers are added one by one; a paper already here is only replaced by a newer edit, and duplicates are skipped.
 $('#importFile').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   let list=null,pdfs=null,projList=null;
@@ -1033,6 +1174,7 @@ $('#importFile').addEventListener('change',async e=>{
 });
 
 // ---------- library name (click the title to rename) ----------
+// Kept as {name, at}; `at` (when it was renamed) lets the newest name win when copies are combined
 const NAME_KEY='reading-room-name';
 let nameRec={name:'Reading Room',at:0};
 try{const s=JSON.parse(lsGet(NAME_KEY)||'null');if(s&&typeof s.name==='string'&&s.name.trim())nameRec={name:s.name.trim().slice(0,60),at:+s.at||0};}catch(e){}
@@ -1055,6 +1197,7 @@ $('#nameIn').addEventListener('blur',()=>endRename(true));
 applyName();
 
 // ---------- pages: Library and project tabs, and Instructions (button at the top) ----------
+// onHelp: true while the Instructions page is showing
 let onHelp=false;
 function showTab(t){
   onHelp=t==='help';$('#libView').hidden=onHelp;$('#helpView').hidden=!onHelp;
@@ -1065,6 +1208,7 @@ function showTab(t){
 $('#helpBtn').addEventListener('click',()=>showTab(onHelp?'library':'help'));
 $('#helpBack').addEventListener('click',()=>showTab('library'));
 const inProj=(p,id)=>(p.projects||[]).includes(id);
+// Draw the project tabs (with paper counts), the open project's bar, and the "Add to project…" list
 function renderTabs(){
   const live=liveProjects();
   if(F.project&&!projById(F.project))F.project='';   // the open project was deleted (here or on another computer)
@@ -1094,6 +1238,7 @@ async function endNewProject(keep){
 }
 $('#newProjIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();endNewProject(true);}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endNewProject(false);}});
 $('#newProjIn').addEventListener('blur',()=>endNewProject(true));
+// Change a project (rename, delete or undelete) and save; puts it back if saving fails
 async function editProject(id,change){
   const i=projects.findIndex(x=>x.id===id);if(i<0)return false;
   const before=projects[i];projects[i]={...before,...change,edited:Date.now()};
@@ -1113,6 +1258,7 @@ function endRenameProject(keep){
 }
 $('#projNameIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();endRenameProject(true);}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endRenameProject(false);}});
 $('#projNameIn').addEventListener('blur',()=>endRenameProject(true));
+// Delete takes two clicks: the first turns the button into "Confirm" for 5 seconds
 let projDelArmed=false,projDelT;
 function disarmProjDel(){projDelArmed=false;$('#projDel').textContent='Delete project';$('#projDel').classList.remove('armed');}
 $('#projDel').addEventListener('click',async()=>{
@@ -1143,6 +1289,7 @@ async function removeFromProject(id,pid){
 }
 $('#selProj').addEventListener('change',e=>{const pid=e.target.value;e.target.value='';if(pid)addToProject(selectedPapers().map(p=>p.id),pid);});
 // drag a card or list row onto a project tab
+// dragIds: the papers being dragged (all ticked papers if a ticked one is dragged while selecting)
 let dragIds=null;
 $('#cards').addEventListener('dragstart',e=>{
   const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;
@@ -1163,6 +1310,7 @@ $('#tabs').addEventListener('drop',e=>{
   addToProject(ids,t.dataset.proj);
 });
 // project picker in the paper form
+// projCur: the projects ticked for the paper open in the editor
 let projCur=[];
 function renderProjPick(){
   const live=liveProjects();$('#projField').hidden=!live.length;
@@ -1173,6 +1321,7 @@ $('#projPick').addEventListener('click',e=>{
   projCur=projCur.includes(id)?projCur.filter(x=>x!==id):[...projCur,id];
   renderProjPick();queueSave();
 });
+// Any link with data-help="section-id" opens Instructions at that section
 document.addEventListener('click',e=>{
   const h=e.target.closest('[data-help]');if(!h)return;
   togglePop('savePop',false);showTab('help');
@@ -1180,18 +1329,22 @@ document.addEventListener('click',e=>{
 });
 
 // ---------- Firebase settings pasted in the Instructions tab ----------
+// Read key: "value" pairs out of the pasted firebaseConfig block (it is JavaScript, not strict JSON)
 function parseFbConfig(t){const o={};String(t||'').replace(/["']?(\w+)["']?\s*:\s*["'`]([^"'`]*)["'`]/g,(m,k,v)=>{o[k]=v;return m;});return o;}
+// Step 6 shows this website's real address (e.g. name.github.io) so it can be copied straight into Firebase
+if(/^https?:$/.test(location.protocol)&&location.hostname)$('#siteHost').textContent=location.hostname;
 function fbMsg(t,err){const m=$('#fbMsg');m.textContent=t;m.classList.toggle('err',!!err);}
 (function(){
   const s=storedFb();
   if(window.PAPER_LIBRARY_FIREBASE)fbMsg(`Connected to Firebase project “${window.PAPER_LIBRARY_FIREBASE.projectId||'?'}” through config.js.`);
   else if(s){fbMsg(`Connected to Firebase project “${s.projectId}”.`);$('#fbDisconnect').hidden=false;$('#fbConnect').textContent='Connect a different project';}
 })();
+// Connect: check the settings, keep them in this browser, and reload so the app starts in Firebase mode
 $('#fbConnect').addEventListener('click',()=>{
   const c=parseFbConfig($('#fbConfig').value);
   const missing=['apiKey','authDomain','projectId','appId'].filter(k=>!c[k]);
   if(missing.length){fbMsg(`That doesn't look like the whole firebaseConfig block (missing ${missing.join(', ')}). Copy everything from "const firebaseConfig = {" to "};".`,true);return;}
-  if(location.protocol==='file:'){fbMsg('Google sign-in only works on a website, not on a file opened from your computer. Open your GitHub Pages site (step 6) and connect there.',true);return;}
+  if(location.protocol==='file:'){fbMsg('Google sign-in only works on a website, not on a file opened from your computer. Open Reading Room from its web link and connect there.',true);return;}
   lsSet(FB_KEY,JSON.stringify(c));
   if(storedFb()?.projectId!==c.projectId){fbMsg('This browser would not keep the settings. Check that it is not a private window.',true);return;}
   fbMsg('Connected. Reloading…');setTimeout(()=>location.reload(),400);
@@ -1199,7 +1352,8 @@ $('#fbConnect').addEventListener('click',()=>{
 $('#fbDisconnect').addEventListener('click',()=>{try{localStorage.removeItem(FB_KEY);}catch(e){}fbMsg('Disconnected. Reloading…');setTimeout(()=>location.reload(),400);});
 $('#copyRules').addEventListener('click',()=>copy($('#fbRules').textContent,'Rules'));
 
-// ---------- appearance: theme color, fonts, light/dark, cards or list (saved on this device) ----------
+// ---------- appearance: theme color, fonts, light/dark, cards or list (saved in this browser and with the library) ----------
+// P holds the current choices: accent (hex colour), fh (heading font), ft (text font), theme, view, at (when changed)
 const PREF_KEY='paper-library-prefs';
 const DEFAULT_PREFS={accent:'#bfe3f2',fh:'Spectral',ft:'IBM Plex Sans',theme:'light',view:'cards'};
 const SWATCHES=[['Baby pink','#f8c8d4'],['Lavender','#d9c8f5'],['Periwinkle','#c5d3f7'],['Sky','#bfe3f2'],['Mint','#c4ecd8'],['Sage','#cfdcc0'],
@@ -1221,6 +1375,7 @@ const FONTS={
   'System default':{q:'',stack:'system-ui,-apple-system,"Segoe UI",sans-serif'}
 };
 // P.at = when the appearance was last changed; the newest choice wins when a library file, folder or Firebase brings another
+// cleanPrefs: keep only valid choices from saved settings, using the defaults for anything missing or broken
 function cleanPrefs(s){
   const o={...DEFAULT_PREFS,at:0};if(!s||typeof s!=='object')return o;
   if(/^#[0-9a-f]{6}$/i.test(s.accent))o.accent=s.accent.toLowerCase();
@@ -1244,17 +1399,22 @@ function adoptPrefs(s){
   const was=P.view;P=cleanPrefs(s);savePrefs();applyPrefs();if(P.view!==was)render();return true;
 }
 // colour maths: derive every accent shade from the one chosen colour, keeping text readable
+// mixc(a,b,t): blend colour a toward b by t (0 to 1). lum/contrast: the WCAG readability measures.
+// readable(): darken (or lighten) a colour until text in it reads clearly on the background (contrast 4.6+).
 const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const rgb2hex=c=>'#'+c.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
 const mixc=(a,b,t)=>{const A=hex2rgb(a),B=hex2rgb(b);return rgb2hex(A.map((v,i)=>v+(B[i]-v)*t));};
 const lum=h=>{const [r,g,b]=hex2rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
 const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
 function readable(c,toward,bg){let t=0,out=c;while(contrast(out,bg)<4.6&&t<1){t+=.05;out=mixc(c,toward,t);}return out;}
+// Fonts are fetched from Google Fonts only when chosen; the two defaults are already linked in <head>
 const loaded=new Set(['Spectral','IBM Plex Sans']);
 function loadFont(name){
   const f=FONTS[name];if(!f||!f.q||loaded.has(name))return;loaded.add(name);
   const l=document.createElement('link');l.rel='stylesheet';l.href=`https://fonts.googleapis.com/css2?family=${f.q}&display=swap`;document.head.appendChild(l);
 }
+// Put the choices in P on the page: work out every accent shade (see the colour variables in the CSS),
+// set the fonts and light/dark, and mark the chosen options in the Appearance menu
 function applyPrefs(){
   const r=document.documentElement.style,a=P.accent.toLowerCase();
   const on=contrast(a,'#1f171c')>=contrast(a,'#ffffff')?'#1f171c':'#ffffff';
@@ -1271,6 +1431,7 @@ function applyPrefs(){
   for(const b of document.querySelectorAll('#swatches button'))b.setAttribute('aria-pressed',String(b.dataset.color===a));
   $('#accentPick').value=a;$('#fontHead').value=P.fh;$('#fontText').value=P.ft;
 }
+// Build the Appearance menu's colour circles and font lists, and react to choices
 $('#swatches').innerHTML=SWATCHES.map(([n,c])=>`<button type="button" data-color="${c}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('');
 const fontOpts=names=>names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
 $('#fontHead').innerHTML=fontOpts(['Spectral','Lora','Merriweather','Playfair Display','Source Serif 4','DM Serif Display','Inter','Nunito','Space Grotesk','System default']);
@@ -1302,6 +1463,10 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;for(const id 
 applyPrefs();
 
 // ---------- search and filters ----------
+// terms: split a search into words; "quoted phrases" stay together
+// lastName: "Hammond, Timothy R." or "Hammond TR" → "Hammond"
+// hay: the text one paper is searched in, for the chosen scope
+// hl: the text with search words wrapped in <mark> (highlighted)
 function terms(q){const out=[];String(q).replace(/"([^"]+)"|(\S+)/g,(m,a,b)=>{out.push(norm(a||b));return m;});return out.filter(Boolean);}
 function lastName(x){x=String(x||'').trim();if(x.includes(','))return x.split(',')[0].trim();const t=x.split(/\s+/);return t.length>1&&/^[A-Z]{1,3}$/.test(t[t.length-1])?t.slice(0,-1).join(' '):t[t.length-1]||'';}
 function hay(p,scope){
@@ -1316,6 +1481,7 @@ function hl(text,ts){
   const re=new RegExp('('+ts.map(reEsc).join('|')+')','gi');
   return s.split(re).map((part,i)=>i%2?'<mark>'+esc(part)+'</mark>':esc(part)).join('');
 }
+// The papers to show: the open tab's papers that pass every filter and contain every search word, sorted
 function visible(){
   const ts=terms(F.q),au=norm(F.author.trim());
   const list=scoped().filter(p=>{
@@ -1330,6 +1496,7 @@ function visible(){
     title:(a,b)=>String(a.title||'').localeCompare(String(b.title||''))};
   return list.sort(by[F.sort]||by.added);
 }
+// A short piece of the notes for a card, starting near the first search word if there is one
 function snippet(p,ts){
   const n=String(p.notes||'').trim();if(!n)return '';
   let start=0;
@@ -1339,6 +1506,7 @@ function snippet(p,ts){
 }
 // Corresponding authors are stored by name in p.corresponding and shown in bold
 const isCorr=(p,x)=>(p.corresponding||[]).some(c=>norm(c)===norm(x));
+// The authors on a card: last names you can click to filter, corresponding authors in bold
 function authorLine(p,ts){
   const a=p.authors||[];if(!a.length)return '<span>No authors yet</span>';
   const b=x=>{const c=isCorr(p,x),inner=hl(lastName(x),F.scope==='all'||F.scope==='authors'?ts:[]);
@@ -1351,8 +1519,12 @@ function authorLine(p,ts){
 const cleanPmid=s=>(String(s||'').match(/\d{1,9}/)||[''])[0];
 const pubmed=id=>`https://pubmed.ncbi.nlm.nih.gov/${cleanPmid(id)}/`;
 // Selecting papers (for export): a checkbox on each card or row while Select is on
+// selecting: Select mode is on. sel: the ids of ticked papers.
 let selecting=false;const sel=new Set();
 const pickBox=p=>selecting?`<input type="checkbox" class="selpick" data-pick="${esc(p.id)}"${sel.has(p.id)?' checked':''} aria-label="Select ${esc(String(p.title||'paper').slice(0,80))}">`:'';
+// ---------- drawing the papers ----------
+// One paper as a card (HTML text). Buttons carry data-… attributes that the click handler below reacts to:
+// data-open (open the paper), data-author, data-tag (filter), data-pdf (open PDF), data-unproj (remove from project)
 function card(p,ts){
   const st=p.status||'to-read';const sn=snippet(p,ts);
   return `<article class="card${selecting&&sel.has(p.id)?' sel':''}" draggable="true" data-drag="${esc(p.id)}">
@@ -1381,6 +1553,8 @@ function row(p,ts){
   </div>
 </article>`;
 }
+// Redraw the library: the count in the header, the cards or list (or a message when there are none),
+// the filter column, the selection bar and the tabs. Called after any change.
 function render(){
   const ts=terms(F.q),vis=visible();
   const base=scoped(),withNotes=base.filter(p=>String(p.notes||'').trim()).length;
@@ -1400,6 +1574,7 @@ function render(){
 }
 const AUTHOR_MAX=7;let allAuthors=false;
 $('#authors').addEventListener('click',e=>{if(e.target.closest('[data-more-authors]')){allAuthors=!allAuthors;renderSide();$('#authors [data-more-authors]')?.focus();}});
+// The filter column: status buttons with counts, the author list, and the tag list (most used first)
 function renderSide(){
   const counts=new Map();
   const base=scoped();
@@ -1418,6 +1593,7 @@ function renderSide(){
   const sc={all:base.length};for(const k in STATUS)sc[k]=base.filter(p=>(p.status||'to-read')===k).length;
   $('#status').innerHTML=[['all','All'],...Object.entries(STATUS)].map(([k,l])=>`<button type="button" class="${F.status===k?'on':''}" data-status="${k}">${l} ${sc[k]}</button>`).join('');
 }
+// The line above the papers that lists the filters in use, with "Clear all"
 function renderActive(){
   const bits=[];
   if(F.q)bits.push(`Search: “${esc(F.q)}”`);
@@ -1431,6 +1607,7 @@ function renderActive(){
 function clearAll(){F.q='';F.author='';F.tags.clear();F.status='all';$('#q').value='';$('#fAuthor').value='';render();}
 
 // ---------- events on the list and filters ----------
+// One click handler for the whole page: it looks at the data-… attribute on whatever was clicked
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-author],[data-tag],[data-open],[data-status],[data-clear],[data-add],[data-signin],[data-pdf],[data-unproj]');
   if(!t)return;
@@ -1444,15 +1621,18 @@ document.addEventListener('click',e=>{
   if(t.dataset.author!==undefined){const a=t.dataset.author;F.author=norm(F.author)===norm(a)?'':a;$('#fAuthor').value=F.author;render();return;}
   if(t.dataset.tag!==undefined&&!t.closest('#panel')){const g=t.dataset.tag;F.tags.has(g)?F.tags.delete(g):F.tags.add(g);render();}
 });
+// search waits 120 ms after typing stops, so it doesn't redraw on every key
 let qt;
 $('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();render();},120);});
 $('#scope').addEventListener('change',e=>{F.scope=e.target.value;render();});
 $('#sort').addEventListener('change',e=>{F.sort=e.target.value;render();});
 $('#fAuthor').addEventListener('input',e=>{F.author=e.target.value;render();});
 $('#addBtn').addEventListener('click',()=>openPanel(null));
+// on wide screens the filters are always open; on narrow ones they fold
 const wide=matchMedia('(min-width:821px)');
 const syncFilt=()=>{if(wide.matches)$('#filt').open=true;};
 syncFilt();wide.addEventListener?.('change',syncFilt);
+// keyboard: "/" jumps to search; Escape closes the editor, or leaves Select mode
 document.addEventListener('keydown',e=>{
   if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus();}
   if(e.key==='Escape'&&!$('#panel').hidden)closePanel();
@@ -1460,6 +1640,7 @@ document.addEventListener('keydown',e=>{
 });
 
 // ---------- select papers and export them (CSV, EndNote XML, RIS for Zotero, BibTeX) ----------
+// Show or hide the bottom bar, and update its count and buttons
 function renderSel(){
   $('#selbar').hidden=!selecting;document.body.classList.toggle('selecting',selecting);
   $('#selectBtn').setAttribute('aria-pressed',String(selecting));
@@ -1479,6 +1660,7 @@ $('#cards').addEventListener('change',e=>{
   b.checked?sel.add(b.dataset.pick):sel.delete(b.dataset.pick);
   b.closest('.card,.row')?.classList.toggle('sel',b.checked);renderSel();
 });
+// the last export format used is remembered
 const EXP_KEY='reading-room-export-format';
 {const f=lsGet(EXP_KEY);if(f&&[...$('#expFmt').options].some(o=>o.value===f))$('#expFmt').value=f;}
 $('#expFmt').addEventListener('change',e=>lsSet(EXP_KEY,e.target.value));
@@ -1487,6 +1669,7 @@ function selectedPapers(){
   const order=new Map(visible().map((p,i)=>[p.id,i]));
   return papers.filter(p=>sel.has(p.id)).sort((a,b)=>(order.get(a.id)??1e9)-(order.get(b.id)??1e9));
 }
+// splitPages: "123–130" → start 123, end 130. flat: text on one line.
 const splitPages=pg=>{const m=String(pg||'').split(/\s*[-–—]\s*/);return {sp:m[0]||'',ep:m.slice(1).join('-')};};
 const flat=s=>String(s||'').replace(/\s*\n+\s*/g,' ').trim();
 // CSV: one row per paper; a UTF-8 mark so Excel shows accents correctly
@@ -1543,8 +1726,10 @@ function toBib(list){
     if(n)b=b.replace(/^@article\{[^,]*,/,`@article{${k}${String.fromCharCode(96+n)},`);
     const extra=[['pmid',p.pmid],['url',p.url],['keywords',(p.tags||[]).join(', ')],['abstract',flat(p.abstract)],['annote',flat(p.notes)]].filter(x=>x[1]);
     return extra.length?b.replace(/\n\}$/,',\n'+extra.map(([k,v])=>`  ${k} = {${String(v).replace(/[{}]/g,'')}}`).join(',\n')+'\n}'):b;
+  // escape & and % for LaTeX (not in url/doi lines, where they belong) and write page ranges as "--"
   }).join('\n\n').split('\n').map(l=>/^\s*(url|doi) = /.test(l)?l:l.replace(/(^|[^\\])([&%])/g,'$1\\$2').replace(/(\d)\s*–\s*/g,'$1--')).join('\n')+'\n';
 }
+// each export format: the function that writes it, its file extension and type, and its name in messages
 const EXPORTS={
   csv:{fn:toCSV,ext:'csv',type:'text/csv;charset=utf-8',label:'CSV'},
   endnote:{fn:toEndNote,ext:'xml',type:'application/xml',label:'EndNote XML'},
@@ -1559,6 +1744,7 @@ $('#expBtn').addEventListener('click',()=>{
 });
 
 // ---------- toast ----------
+// Show a short message at the bottom. If `undo` is a function, an Undo button runs it (and the message stays 7 s).
 let toastT;
 function toast(text,undo){
   $('#toastText').textContent=text;const b=$('#toastBtn');b.hidden=!undo;b.onclick=undo?()=>{undo();$('#toast').hidden=true;}:null;
@@ -1566,6 +1752,7 @@ function toast(text,undo){
 }
 
 // ---------- PDFs: kept in this browser's IndexedDB, keyed by paper id (too large for localStorage or the free Firebase plan) ----------
+// PDFS.put(id, file), PDFS.get(id), PDFS.del(id). The same database's "meta" store remembers the auto-save folder.
 const PDFS={
   p:null,
   open(){return this.p||(this.p=new Promise((ok,no)=>{try{const r=indexedDB.open('paper-library-pdfs',2);r.onupgradeneeded=()=>{const db=r.result;for(const n of ['pdfs','meta'])if(!db.objectStoreNames.contains(n))db.createObjectStore(n);};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}}));},
@@ -1574,6 +1761,7 @@ const PDFS={
   get(id){return this.run('readonly',s=>s.get(id));},
   del(id){return this.run('readwrite',s=>s.delete(id));}
 };
+// mb: a size in bytes as "2.4 MB" or "350 KB"
 const mb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 // Open in a new tab. The tab is opened during the click so Firefox does not treat it as a pop-up.
 async function openPdfBlob(getBlob,fallbackUrl){
@@ -1593,9 +1781,15 @@ const openSavedPdf=id=>openPdfBlob(async()=>{
 },FOLDER_LIB&&FOLDER_LIB.pdfs&&FOLDER_LIB.pdfs[id]);
 
 // ---------- editor panel ----------
+// cur:       the paper open in the editor, {id, isNew}; null when the editor is closed
+// tagsCur:   its tags while editing
+// lastSaved: the last saved version (as text), to skip saving when nothing changed
+// saveT:     timer for saving 0.7 s after typing stops. chain: saves run one after another.
+// opener:    what had focus before the editor opened, so focus can go back there
 let cur=null,tagsCur=[],lastSaved='',saveT=null,chain=Promise.resolve(),opener=null;
 const newId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const cleanDoi=s=>String(s||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'').replace(/^doi:\s*/i,'').replace(/[.,;)\]]+$/,'');
+// The plain text fields; each has an input with id "f_" + name. fill() puts a paper into the form, collect() reads it back.
 const FIELDS=['title','journal','year','volume','pages','pmid','doi','url','abstract','notes'];
 function fill(p){
   for(const k of FIELDS)$('#f_'+k).value=p[k]||'';
@@ -1623,6 +1817,7 @@ function renderPdfRow(){
   $('#pdfOpen').hidden=!pdfMeta;$('#pdfRemove').hidden=!pdfMeta;
   $('#pdfAttachLbl').firstChild.textContent=pdfMeta?'Replace PDF':'Attach PDF';
 }
+// Attach a PDF: for a new paper it waits until the paper is saved; otherwise it is stored straight away
 async function attachPdf(file){
   if(!cur||!file)return;
   if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){toast('That file is not a PDF');return;}
@@ -1641,6 +1836,7 @@ $('#pdfRemove').addEventListener('click',async()=>{
   if(!cur.isNew){try{await PDFS.del(cur.id);}catch(e){}}
   pdfMeta=null;pendingPdf=null;renderPdfRow();queueSave();
 });
+// Show the "Open in PubMed", DOI and link buttons next to those fields when they hold something usable
 function links(){
   const d=cleanDoi($('#f_doi').value),u=$('#f_url').value.trim();
   const pm=cleanPmid($('#f_pmid').value),pl=$('#pmidLink');
@@ -1649,6 +1845,7 @@ function links(){
   dl.hidden=!d;if(d)dl.href='https://doi.org/'+encodeURI(d);
   const okU=/^https:\/\//i.test(u);ul.hidden=!okU;if(okU)ul.href=u;
 }
+// Tags in the editor: each is a coloured chip with × to remove it; Enter or comma adds the typed tag
 function renderChips(){
   $('#tagChips').innerHTML=tagsCur.map((t,i)=>`<span class="chip" ${tagStyle(t)}>${esc(t)}<button type="button" data-rm="${i}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join('');
 }
@@ -1662,6 +1859,8 @@ $('#f_tag').addEventListener('change',e=>addTag(e.target.value));
 $('#f_status').addEventListener('change',e=>{e.target.className='in hue '+e.target.value;});
 $('#tagChips').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;tagsCur.splice(+b.dataset.rm,1);renderChips();queueSave();});
 
+// Open the editor: p = a paper to show and edit, or null to add a new one
+// (a new paper starts as "Read", and in the open project if a project tab is showing)
 function openPanel(p){
   opener=document.activeElement;
   cur={id:p?p.id:newId(),isNew:!p};
@@ -1710,6 +1909,8 @@ function saveErr(e){
   const why=c||(e&&e.message)||String(e);
   return `Could not save (${why}). Try again, and if it keeps happening send this message to Claude.`;
 }
+// Saved papers save as you type: queueSave waits 0.7 s after the last change, then save() stores it.
+// (New papers are only stored when "Save paper" is clicked; see saveNew.)
 function queueSave(){if(!cur||cur.isNew)return;$('#saved').textContent='Editing…';clearTimeout(saveT);saveT=setTimeout(save,700);}
 function save(){
   chain=chain.then(async()=>{
@@ -1730,6 +1931,7 @@ function findDup(o,exceptId,list=papers){
   return list.find(p=>p.id!==exceptId&&(
     (d&&cleanDoi(p.doi).toLowerCase()===d)||(pm&&cleanPmid(p.pmid)===pm)||(t.length>15&&normTitle(p.title)===t)));
 }
+// While adding a paper, show "Already in your library" as soon as it matches one
 let dupOf=null;
 function checkDup(){
   dupOf=cur&&cur.isNew?findDup(collect(),cur.id):null;
@@ -1764,6 +1966,7 @@ async function saveNew(){
   return ok;
 }
 $('#saveBtn').addEventListener('click',saveNew);
+// Delete a paper: two clicks ("Delete", then "Confirm delete" within 4 s), and Undo afterwards
 let delArmed=false,delT;
 function disarm(){delArmed=false;const b=$('#delBtn');b.textContent='Delete';b.classList.remove('armed');}
 $('#delBtn').addEventListener('click',async()=>{
@@ -1776,8 +1979,9 @@ $('#delBtn').addEventListener('click',async()=>{
   catch(e){toast('Could not delete. Try again.');}
 });
 
-// ---------- copy ----------
+// ---------- citations and copying ----------
 // Authors are stored as "Last, Given"; each style formats names and lists differently
+// nameParts: an author name → {last, given}
 function nameParts(s){
   s=String(s||'').trim();
   if(s.includes(',')){const [l,...r]=s.split(',');return {last:l.trim(),given:r.join(',').trim()};}
@@ -1785,9 +1989,12 @@ function nameParts(s){
   if(t.length>1&&/^[A-Z]{1,3}$/.test(t[t.length-1]))return {last:t.slice(0,-1).join(' '),given:t[t.length-1].split('').join(' ')};
   return t.length===1?{last:s,given:''}:{last:t[t.length-1],given:t.slice(0,-1).join(' ')};
 }
+// initials("Timothy R.", dot, space) → "T. R." / "TR"; endP adds a full stop if missing; listJoin("A, B & C")
 const initials=(g,dot,space)=>String(g||'').split(/[\s.]+/).filter(Boolean).map(w=>w.split('-').filter(Boolean).map(x=>x[0].toUpperCase()+(dot?'.':'')).join('-')).join(space?' ':'');
 const endP=s=>/[.?!]$/.test(s)?s:s+'.';
 const listJoin=(arr,sep,last)=>arr.length<2?(arr[0]||''):arr.slice(0,-1).join(sep)+last+arr[arr.length-1];
+// One function per citation style. Each gets the paper p, its authors A (as {last,given}),
+// title T, year Y and DOI link D, and returns the citation as text.
 const STYLES={
   apa(p,A,T,Y,D){
     const n=A.map(x=>x.given?`${x.last}, ${initials(x.given,true,true)}`:x.last);
@@ -1825,11 +2032,13 @@ function citation(p,style){
   const A=(p.authors||[]).map(nameParts),T=String(p.title||'Untitled').trim(),Y=p.year||'',D=p.doi?'https://doi.org/'+p.doi:'';
   return (STYLES[style]||STYLES.apa)(p,A,T,Y,D).replace(/\s+([.,])/g,'$1').replace(/\.\./g,'.').trim();
 }
+// A BibTeX entry; its key is first author's last name + year (e.g. Hammond2019)
 function bibtex(p){
   const key=(lastName((p.authors||[])[0]||'paper').replace(/[^A-Za-z]/g,'')||'paper')+(p.year||'');
   const f=[['title',p.title],['author',(p.authors||[]).join(' and ')],['journal',p.journal],['year',p.year],['volume',p.volume],['pages',p.pages],['doi',p.doi]].filter(x=>x[1]);
   return `@article{${key},\n`+f.map(([k,v])=>`  ${k} = {${v}}`).join(',\n')+'\n}';
 }
+// Copy text to the clipboard; if the browser blocks that, show it selected in a box to copy by hand
 async function copy(text,label){
   const box=$('#copyBox');
   try{await navigator.clipboard.writeText(text);box.hidden=true;toast(label+' copied');}
@@ -1844,7 +2053,10 @@ $('#form').addEventListener('input',()=>setTimeout(()=>{preview();if(cur&&cur.is
 
 // ---------- autofill: BibTeX/RIS read directly; PMIDs and DOIs looked up in PubMed and Crossref ----------
 function msg(t,err){const m=$('#impMsg');m.textContent=t;m.classList.toggle('err',!!err);if(t&&err)$('#imp').open=true;}
+// findDoi: the first DOI (10.xxxx/...) anywhere in some text
 function findDoi(t){const m=String(t).match(/\b(10\.\d{4,9}\/[^\s"<>]+)/i);return m?cleanDoi(m[1]):'';}
+// Read one BibTeX entry (@article{key, title = {...}, ...}) into paper fields.
+// Values can be in {braces} (which may nest), "quotes", or bare (like year = 2019).
 function parseBib(t){
   const f={};const body=t.slice(t.indexOf('{')+1);let i=body.indexOf(',')+1;const re=/\s*([A-Za-z_-]+)\s*=\s*/y;
   while(i>0&&i<body.length){
@@ -1859,6 +2071,8 @@ function parseBib(t){
   return {title:f.title,authors:(f.author||'').split(/\s+and\s+/).map(s=>s.trim()).filter(Boolean),journal:f.journal||f.booktitle,year:f.year,volume:f.volume,pages:(f.pages||'').replace(/-+/,'–'),doi:f.doi,url:f.url,abstract:f.abstract,
     pmid:f.pmid,tags:(f.keywords||'').split(/\s*[,;]\s*/).filter(Boolean),notes:f.annote||f.annotation||''};
 }
+// Read one RIS record ("TY  - JOUR", "AU  - …") or PubMed .nbib record ("PMID- …", "FAU - …") into paper fields.
+// Both are "TAG - value" lines; an indented line continues the line before it.
 function parseTagged(t){
   const rows=[];
   for(const line of t.split(/\r?\n/)){const m=line.match(/^([A-Z][A-Z0-9]{1,3})\s*-\s?(.*)$/);if(m)rows.push([m[1],m[2].trim()]);else if(rows.length&&/^\s+\S/.test(line))rows[rows.length-1][1]+=' '+line.trim();}
@@ -1874,6 +2088,7 @@ function parseTagged(t){
 // PubMed (NCBI E-utilities) and Crossref are free public APIs that allow browser requests.
 const EU='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status===404?'notfound':'http '+r.status);return r.json();}
+// Get a paper's details from PubMed by its PMID (PubMed answers in XML)
 async function fetchPubmed(pmid){
   const r=await fetch(`${EU}efetch.fcgi?db=pubmed&id=${encodeURIComponent(pmid)}&retmode=xml`);
   if(!r.ok)throw new Error('http '+r.status);
@@ -1892,10 +2107,12 @@ async function fetchPubmed(pmid){
   const doi=a.querySelector('ArticleIdList > ArticleId[IdType="doi"]')?.textContent||a.querySelector('ELocationID[EIdType="doi"]')?.textContent||'';
   return {title:t('ArticleTitle').replace(/\.$/,''),authors,journal:t('Journal > Title'),year,volume:t('JournalIssue > Volume'),pages:t('Pagination > MedlinePgn'),doi,pmid:String(pmid),abstract,corresponding};
 }
+// Ask PubMed which PMID has this DOI ('' if none, or if the answer is unclear)
 async function doiToPmid(doi){
   try{const j=await getJSON(`${EU}esearch.fcgi?db=pubmed&retmode=json&term=${encodeURIComponent(doi+'[doi]')}`);
     const ids=j?.esearchresult?.idlist||[];return ids.length===1?ids[0]:'';}catch(e){return '';}
 }
+// Get a paper's details from Crossref by its DOI (covers papers that are not in PubMed)
 async function fetchCrossref(doi){
   const m=(await getJSON('https://api.crossref.org/works/'+encodeURI(doi))).message;
   const dp=x=>x?.['date-parts']?.[0]?.[0];
@@ -1913,6 +2130,7 @@ async function enrich(r){
   }catch(e){}
   return r;
 }
+// Put looked-up details into the form (only fields that have something), then check for a duplicate
 function apply(r,how){
   let n=0;const set=(id,v)=>{v=String(v??'').trim();if(v){$(id).value=v;n++;}};
   set('#f_title',r.title);
@@ -1928,6 +2146,9 @@ function apply(r,how){
   if(checkDup()){msg('This paper is already in your library (see below).',true);return;}
   msg(n?`Filled in ${n} fields ${how}. Check them, then ${cur&&cur.isNew?'save':'carry on'}.`:'Nothing could be read from that. Fill the fields by hand.',!n);
 }
+// "Look it up": work out what was pasted and fill in the form. Tried in order:
+// BibTeX → RIS/.nbib → a PMID or PubMed link → a DOI (Crossref, falling back to PubMed).
+// fromPdf = the text came out of a PDF, so only its DOI is used.
 async function fillFrom(text,fromPdf){
   text=String(text||'').trim();if(!text){msg('Paste a PMID, DOI, BibTeX or RIS first.',true);return;}
   $('#fillBtn').disabled=true;
@@ -1949,6 +2170,8 @@ async function fillFrom(text,fromPdf){
 }
 $('#fillBtn').addEventListener('click',()=>fillFrom($('#paste').value,false));
 $('#paste').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&/^\s*\S+\s*$/.test(e.target.value)){e.preventDefault();fillFrom(e.target.value,false);}});
+// PDF.js (loaded only the first time a PDF is dropped) reads the text of a PDF's first two pages,
+// where the DOI usually is
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 async function pdfText(file){
   if(!window.pdfjsLib){await addScript(PDFJS+'pdf.min.js');await addScript(PDFJS+'pdf.worker.min.js');}
@@ -1958,6 +2181,7 @@ async function pdfText(file){
   for(let i=1;i<=Math.min(2,doc.numPages);i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();out+=tc.items.map(it=>it.str+(it.hasEOL?'\n':' ')).join('')+'\n';}
   return out;
 }
+// A file dropped or chosen in "Add paper": a PDF is attached and searched for its DOI; .bib/.ris/.nbib are read
 async function handleFile(file){
   if(!file)return;
   if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){
@@ -1988,6 +2212,7 @@ function decodeTeX(s){
   return String(s).replace(/\{?\\(["'`^~=.uvHckr])\s*\{?\\?([A-Za-z])\}?\}?/g,(m,a,ch)=>(ch==='i'?'i':ch)+TEX_MARK[a]).normalize('NFC')
     .replace(/\\([&%$#_])/g,'$1').replace(/\{\\ss\}|\\ss\b/g,'ß').replace(/\\(o|O|aa|AA|ae|AE|l|L)\b\s*/g,(m,x)=>({o:'ø',O:'Ø',aa:'å',AA:'Å',ae:'æ',AE:'Æ',l:'ł',L:'Ł'})[x]).replace(/---/g,'—').replace(/--/g,'–');
 }
+// Read every <record> in an EndNote XML export into paper fields
 function endNoteXml(t){
   const d=new DOMParser().parseFromString(t,'application/xml');if(d.querySelector('parsererror'))return [];
   const tx=(el,s)=>el.querySelector(s)?.textContent.replace(/\s+/g,' ').trim()||'';
@@ -2001,6 +2226,7 @@ function endNoteXml(t){
       notes:[r.querySelector('research-notes')?.textContent,r.querySelector('notes')?.textContent].map(htmlText).filter(Boolean).join('\n\n'),label:tx(r,'label')};
   });
 }
+// Work out the file's format from its contents, split it into records, and read each one
 function refsFromText(t){
   t=String(t||'').replace(/^﻿/,'');
   if(/<record[\s>]/.test(t)&&/<records>|<xml/.test(t))return endNoteXml(t);
@@ -2021,6 +2247,7 @@ function refToPaper(r){
     notes:String(r.notes||'').trim(),tags:tags.slice(0,20),status,corresponding:[],projects:F.project&&projById(F.project)?[F.project]:[],pdf:null};
 }
 function refMsg(t,err){const m=$('#refMsg');m.textContent=t;m.style.color=err?'var(--alert)':'';}
+// "Choose a file to import": read the file, skip duplicates, and store all new papers in one go
 $('#refFile').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   if(mode==='firebase'&&!col){refMsg('Sign in first, then import.',true);return;}
@@ -2047,6 +2274,7 @@ $('#refFile').addEventListener('change',async e=>{
     (n&&dups?` Skipped ${dups} duplicate${dups===1?'':'s'} (already in your library or repeated in the file).`:'')+(linked?` Added ${pl(linked)} you already had to “${pj.name}”.`:'');
   refMsg(text);toast(text);
 });
+// the "Import from EndNote or Zotero" button on an empty library opens the Save menu at the import section
 document.addEventListener('click',e=>{if(e.target.closest('[data-import-refs]')){togglePop('savePop',true);$('#refBox').scrollIntoView({block:'nearest'});$('#refImportLbl').focus?.();}});
 
 // Start: Firebase if config.js has settings, otherwise this browser
