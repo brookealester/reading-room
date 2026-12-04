@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a calm personal research tool
+   IDEA a library card catalogue: every paper is an index card whose ruled header line is the accent colour (light blue by default)
+   PICTURE the drawer of cards itself, open mid-use, with search and filters above and beside it
+   COLOUR white ground, near-black ink, light blue #bfe3f2 for rules, chips, highlights and the main button; a deeper shade for links. Everyone can change it in Appearance
+   TYPE Spectral for titles (journal feel) + Inter for everything else
+   LAYOUT laptop: filters column left, card drawer right, editor slides in from the right; phone: search, folded filters, cards, full-screen editor */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14171b);--ink:light-dark(#1f2328,#eef1f4);--mut:light-dark(#5f6670,#a9b0b8);--line:light-dark(#e3e6ea,#2f353c);--card:light-dark(#ffffff,#1b1f24);--soft:light-dark(#f2f9fc,#34373e);--pink:#bfe3f2;--pinkline:light-dark(#acccda,#a2c1ce);--rose:light-dark(#607279,#bfe3f2);--ok:light-dark(#2f6b4f,#8fd1ad);--warn:light-dark(#8a4b12,#f0c08a);--alert:light-dark(#c0262d,#ff8f8f);--on:#1f171c;--hover:#b0d1df;--fh:'Spectral',Georgia,serif;--ft:'IBM Plex Sans',system-ui,sans-serif}
+/* light until the page says otherwise; "Match my computer" follows the computer's light/dark setting */
+:root{color-scheme:light}
+:root[data-theme=system]{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--ft);overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--rose)}
+:focus-visible{outline:3px solid var(--pinkline);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+.top{border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:22px 14px}
+/* row 1: the name on one line; row 2: count, save note, buttons, all centred on one line */
+.top h1{flex:0 0 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:4px}
+h1{font:600 clamp(32px,4.4vw,46px)/1.05 var(--fh);letter-spacing:-.02em;margin:0}
+.count{color:var(--mut);margin:0;font-size:15px;flex:2 1 0;max-width:max-content;min-width:120px}
+.grow{flex:1}
+.state{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line)}
+.state[data-kind=ok]::before{background:var(--ok)}
+.state[data-kind=warn]{color:var(--alert);white-space:normal;font-size:15px;font-weight:600}
+.state[data-kind=warn]::before{background:var(--alert);width:9px;height:9px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--pinkline)}
+.btn.pri{background:var(--pink);border-color:var(--pink);color:var(--on)}
+.btn.pri:hover{background:var(--hover)}
+.btn.quiet{background:none;border-color:transparent;color:var(--mut)}
+.btn.danger{color:light-dark(#9b2335,#ff9aa8)}
+.btn.armed{background:light-dark(#9b2335,#ff9aa8);color:var(--bg);border-color:transparent}
+.searchrow{display:flex;gap:10px;flex-wrap:wrap;padding-block:20px 4px}
+.search{flex:1 1 320px;position:relative}
+.search input{width:100%;height:52px;border:1.5px solid var(--line);border-radius:12px;padding:0 16px 0 46px;font-size:17px;background:var(--card)}
+.search input:focus,.in:focus,select:focus{border-color:var(--pinkline);outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--pink) 45%,transparent)}
+.search svg{position:absolute;left:16px;top:17px;width:18px;height:18px;color:var(--mut)}
+select{height:52px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);font-size:16px}
+.active{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:36px;font-size:14px;color:var(--mut)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;padding-block:10px 64px}
+details.side>summary{display:none}
+.side h2{font:600 14px/1.3 var(--ft);color:var(--mut);margin:20px 0 8px}
+.side h2:first-of-type{margin-top:6px}
+.li{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:36px;align-items:center;padding:4px 10px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;font-size:15px}
+.li:hover{background:var(--soft)}
+.li.on{background:var(--pink);color:var(--on)}
+.li .n{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.li.on .n{color:var(--on);opacity:.7}
+.in{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px;background:var(--card)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.seg button.on{background:var(--pink);border-color:var(--pink);color:var(--on)}
+.faint{color:var(--mut);font-size:14px;margin:4px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px;align-content:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 18px 16px;position:relative;box-shadow:0 1px 0 var(--line)}
+.card::before{content:"";position:absolute;left:0;right:0;top:40px;height:2px;background:var(--pinkline)}
+.card:hover{border-color:var(--pinkline)}
+.meta{display:flex;gap:8px;align-items:center;height:32px;font-size:13px;color:var(--mut);white-space:nowrap}
+.meta .yr{font-weight:600;color:var(--ink)}
+.meta .jn{overflow:hidden;text-overflow:ellipsis}
+.st{margin-left:auto;font-size:13px;padding:1px 10px;border-radius:99px;flex:none}
+/* Each status and each tag carries a hue (--h); these rules turn it into readable light/dark colors */
+.st,.tag,.chip,.hue{background:light-dark(hsl(var(--h) 80% 92%),hsl(var(--h) 28% 24%));border:1px solid light-dark(hsl(var(--h) 55% 72%),hsl(var(--h) 35% 42%));color:light-dark(hsl(var(--h) 55% 22%),hsl(var(--h) 70% 86%))}
+.st.to-read,[data-status=to-read],.hue.to-read{--h:38}
+.st.reading,[data-status=reading],.hue.reading{--h:205}
+.st.read,[data-status=read],.hue.read{--h:140}
+#f_status{background:light-dark(hsl(var(--h) 80% 92%),hsl(var(--h) 28% 24%));border-color:light-dark(hsl(var(--h) 55% 72%),hsl(var(--h) 35% 42%));color:light-dark(hsl(var(--h) 55% 22%),hsl(var(--h) 70% 86%))}
+#f_status option{background:var(--card);color:var(--ink)}
+.seg button[data-status]:not([data-status=all])::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:hsl(var(--h) 60% 55%);vertical-align:1px}
+.seg button[data-status]:not([data-status=all]).on{background:light-dark(hsl(var(--h) 80% 88%),hsl(var(--h) 30% 30%));border-color:hsl(var(--h) 50% 55%);color:light-dark(hsl(var(--h) 55% 20%),hsl(var(--h) 70% 88%))}
+.card h3{margin:16px 0 6px;font:600 19px/1.28 var(--fh);letter-spacing:-.005em}
+.card h3 button{all:unset;cursor:pointer}
+.card h3 button:hover{color:var(--rose)}
+.card h3 button:focus-visible{outline:3px solid var(--pinkline);outline-offset:2px;border-radius:3px}
+.au{font-size:14.5px;color:var(--mut);margin:0 0 8px}
+.au button{all:unset;cursor:pointer;border-radius:3px}
+.au button:hover{color:var(--rose);text-decoration:underline}
+.au button:focus-visible{outline:2px solid var(--pinkline)}
+.au .corr strong{font-weight:700;color:var(--ink)}
+.morebtn{display:block;margin:6px 10px 0;font-size:14px}
+.snip{font-size:15px;margin:10px 0;padding:9px 11px;background:var(--soft);border-radius:6px;white-space:pre-line;overflow-wrap:anywhere}
+.nonote{font-size:14px;color:var(--mut);margin:10px 0;font-style:italic}
+mark{background:var(--pink);color:var(--on);border-radius:3px;padding:0 2px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;min-height:28px;padding:2px 10px;border-radius:99px;cursor:pointer;font-family:var(--ft)}
+.tag.on{background:light-dark(hsl(var(--h) 75% 80%),hsl(var(--h) 40% 38%));border-color:light-dark(hsl(var(--h) 55% 45%),hsl(var(--h) 60% 70%));font-weight:600;box-shadow:0 0 0 1px light-dark(hsl(var(--h) 55% 45%),hsl(var(--h) 60% 70%))}
+.links{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:12px 0 0;font-size:14px;font-weight:500}
+.links>*{white-space:nowrap}
+.links .unproj{margin-left:auto}
+.empty{grid-column:1/-1;border:2px dashed var(--pinkline);border-radius:12px;padding:36px 24px;text-align:center;background:var(--soft)}
+.empty h3{font:600 22px/1.2 var(--fh);margin:0 0 8px}
+.scrim{position:fixed;inset:0;background:rgb(20 24 30/.35);z-index:9}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:10;box-shadow:-10px 0 36px rgb(40 10 25/.14);animation:slide .22s ease-out}
+@keyframes slide{from{transform:translateX(28px)}}
+@media(prefers-reduced-motion:reduce){.panel{animation:none}}
+.ph{display:flex;align-items:center;gap:10px;padding:12px 20px;border-top:5px solid var(--pink);border-bottom:1px solid var(--line)}
+.ph h2{font:600 24px/1.15 var(--fh);margin:0;flex:1}
+.pb{overflow:auto;padding:6px 20px 28px;flex:1}
+.pf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid var(--line)}
+.pf .saved{font-size:14px;color:var(--mut);margin-right:auto}
+label{display:block;font-size:14px;font-weight:500;margin:14px 0 5px}
+textarea.in{resize:vertical;line-height:1.5}
+#f_title{font:600 18px/1.35 var(--fh)}
+#f_notes{min-height:230px;line-height:1.6}
+.row4{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(3,minmax(0,1fr));gap:10px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.withlink{display:flex;gap:8px;align-items:center}
+.withlink a{font-size:14px;white-space:nowrap}
+.imp{border:1px solid var(--line);border-radius:12px;padding:4px 14px 14px;margin-top:14px;background:var(--soft)}
+.imp summary{cursor:pointer;font-weight:600;padding:10px 0 4px}
+.drop{border:2px dashed var(--pinkline);border-radius:10px;padding:16px;text-align:center;background:var(--card);margin-top:8px}
+.drop.over{background:var(--pink);color:var(--on)}
+.drop input{display:none}
+.drop .pick{color:var(--rose);text-decoration:underline;cursor:pointer;font-weight:500}
+.msg{font-size:14px;color:var(--mut);min-height:1.4em;margin:8px 0 0}
+.msg.err{color:light-dark(#9b2335,#ff9aa8)}
+.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:14px;border-radius:99px;padding:2px 4px 2px 11px}
+.chip button{border:0;background:none;cursor:pointer;width:26px;height:26px;border-radius:50%;color:inherit;font-size:16px;line-height:1}
+.chip button:hover{background:light-dark(hsl(var(--h) 70% 82%),hsl(var(--h) 35% 36%))}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 18px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:20;max-width:calc(100% - 32px);font-size:15px}
+.toast button{background:var(--pink);color:var(--on);border:0;border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;font-weight:600}
+.copybox{width:100%;min-height:90px;margin-top:8px}
+.unsaved{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;background:var(--pink);color:var(--on);font-weight:500}
+.unsaved[hidden]{display:none}
+.unsaved span{margin-right:auto}
+.unsaved .btn{background:var(--bg);border-color:var(--bg);color:var(--ink)}
+.unsaved .btn.pri{background:var(--on);border-color:var(--on);color:var(--pink)}
+.pf select{height:44px;border-radius:10px;font-size:15px}
+.dup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--pink);color:var(--on);font-size:15px}
+.dup span{flex:1 1 240px}
+.dup .btn{background:var(--on);border-color:var(--on);color:var(--pink)}
+.preview{margin:0;padding:0 20px 14px;font-size:14px;color:var(--mut);overflow-wrap:anywhere;white-space:pre-wrap}
+.preview:empty{display:none}
+.pdfrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:1.5px dashed var(--line);border-radius:10px}
+.pdfrow .pdfname{flex:1 1 180px;font-size:15px;overflow-wrap:anywhere}
+.pdfrow .btn{display:inline-flex;align-items:center;height:44px;margin:0;font:500 15px/1 var(--ft);cursor:pointer}
+.linkbtn{all:unset;cursor:pointer;color:var(--rose);text-decoration:underline;font-weight:500}
+.linkbtn:focus-visible{outline:2px solid var(--pinkline)}
+.row .linkbtn{font-size:14px}
+.linkbtn.unproj{color:var(--mut);font-weight:400}
+.row .linkbtn{white-space:nowrap}
+/* header: the save note sits centred in the space between the title block and the buttons */
+.top .state{flex:1 1 0;min-width:90px;justify-content:center;text-align:center;padding-inline:12px}
+.viewseg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;height:52px;flex:none}
+.viewseg button{display:flex;align-items:center;gap:7px;border:0;background:var(--card);padding:0 14px;cursor:pointer;font-size:15px;color:var(--mut)}
+.viewseg button+button{border-left:1.5px solid var(--line)}
+.viewseg button[aria-pressed=true]{background:var(--pink);color:var(--on)}
+.viewseg svg{width:16px;height:16px;fill:currentColor}
+.pop{position:fixed;top:12px;right:max(12px,env(safe-area-inset-right,0px));width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;z-index:15;background:var(--bg);border:1px solid var(--line);border-top:5px solid var(--pink);border-radius:14px;padding:6px 18px 18px;box-shadow:0 14px 40px rgb(30 10 25/.18)}
+.poph{display:flex;align-items:center;justify-content:space-between}
+.poph h2{font:600 24px/1.2 var(--fh);margin:8px 0}
+.pop h3{font:600 14px/1.3 var(--ft);color:var(--mut);margin:16px 0 8px}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.swatches button{aspect-ratio:1;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;position:relative}
+.swatches button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.custom{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:15px}
+.custom input{width:52px;height:36px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
+#themeSeg button[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:var(--on)}
+.sample{margin:12px 0 0;padding:12px;border-radius:10px;background:var(--soft)}
+.sample b{display:block;font:600 18px/1.3 var(--fh);margin-bottom:4px}
+.sample span{font-size:14px;color:var(--mut)}
+.cards.list{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 16px;align-items:start;padding:12px 16px;border-top:1px solid var(--line);border-left:4px solid transparent}
+.row:first-child{border-top:0}
+.row:hover{background:var(--soft);border-left-color:var(--pinkline)}
+.row .yr{font-weight:600;font-size:15px;padding-top:2px;font-variant-numeric:tabular-nums}
+.row h3{margin:0;font:600 17px/1.3 var(--fh)}
+.row h3 button{all:unset;cursor:pointer}
+.row h3 button:hover{color:var(--rose)}
+.row h3 button:focus-visible{outline:3px solid var(--pinkline);outline-offset:2px;border-radius:3px}
+.row .au{margin:2px 0 0;font-size:14px}
+.row .rnote{margin:4px 0 0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.row .rside{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.row .rside .tags{justify-content:flex-end;max-width:260px}
+.row .st{margin:0}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.row .rside{align-items:flex-start;flex-direction:row;flex-wrap:wrap}.row .rside .tags{justify-content:flex-start}.viewseg button{padding:0 10px}}
+.tools{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+.tools .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;min-height:44px;margin:0;padding:0 12px;font:500 15px/1 var(--ft);cursor:pointer}
+.signin{grid-column:1/-1;border:1px solid var(--line);border-top:5px solid var(--pink);border-radius:12px;padding:36px 24px;text-align:center}
+.signin h3{font:600 24px/1.2 var(--fh);margin:0 0 8px}
+/* selecting papers to export */
+.selbtn{height:52px;border-radius:12px;border-width:1.5px;font-size:15px}
+.selbtn[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:var(--on)}
+.selpick{width:20px;height:20px;margin:0;flex:none;accent-color:var(--rose);cursor:pointer}
+.card.sel{border-color:var(--rose);box-shadow:0 0 0 2px var(--rose)}
+.cards.list.selecting .row{grid-template-columns:24px 52px minmax(0,1fr) auto}
+.cards.list.selecting .row .selpick{margin-top:3px}
+.row.sel{background:var(--soft);border-left-color:var(--rose)}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--bg);border-top:5px solid var(--pink);box-shadow:0 -8px 28px rgb(30 10 25/.12)}
+.selin{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:10px}
+.selin #selCount{margin-right:6px}
+.selin select{height:44px;border-radius:10px;font-size:15px}
+body.selecting{padding-bottom:90px}
+body.selecting .toast{bottom:96px}
+/* library name: click to rename */
+h1 .namebtn{all:unset;cursor:text;border-radius:6px;border-bottom:2px dashed transparent}
+h1 .namebtn:hover{border-bottom-color:var(--pinkline)}
+h1 .namebtn:focus-visible{outline:3px solid var(--pinkline);outline-offset:3px}
+.namein{font:inherit;letter-spacing:inherit;width:min(560px,100%);height:1.05em;line-height:1.05;display:block;border:0;border-bottom:2px solid var(--pinkline);background:none;padding:0;outline:none}
+/* Library / Instructions tabs */
+.tabs{display:flex;gap:4px;align-items:flex-end;border-bottom:1px solid var(--line);margin-top:14px;overflow-x:auto;scrollbar-width:thin}
+.projtabs{display:contents}
+.tabs button{flex:none;border:0;background:none;cursor:pointer;padding:10px 14px;font-size:16px;font-weight:500;color:var(--mut);border-bottom:3px solid transparent;border-radius:8px 8px 0 0;white-space:nowrap}
+.tabs button[aria-current=page]{color:var(--ink);border-bottom-color:var(--pink)}
+.tabs button:hover{color:var(--ink)}
+.tabs .tn{font-size:13px;color:var(--mut);font-weight:400;margin-left:2px}
+.tabs .newproj{color:var(--rose);font-size:15px}
+.newprojin{flex:none;width:240px;min-height:38px;margin:0 0 4px;padding:6px 10px;font-size:15px}
+/* while a card is dragged, project tabs show they can take it */
+body.dragging .tabs [data-proj]:not([data-proj=""]){background:var(--soft);outline:2px dashed var(--pinkline);outline-offset:-4px}
+.tabs [data-proj].over{background:var(--pink)!important;color:var(--on)!important}
+.card[draggable=true],.row[draggable=true]{cursor:grab}
+.projbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:18px 0 0}
+.projbar h2{font:600 26px/1.2 var(--fh);margin:0}
+.projbar .in{width:min(360px,100%);font:600 20px/1.2 var(--fh)}
+.projpick{display:flex;flex-wrap:wrap;gap:6px}
+.projpick button{min-height:36px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.projpick button[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:var(--on);font-weight:600}
+.projpick button[aria-pressed=true]::before{content:"✓ "}
+#selProj{height:44px;border-radius:10px;font-size:15px;max-width:220px}
+#helpBtn[aria-pressed=true]{color:var(--ink);background:var(--soft)}
+/* Save menu */
+.tools .btn.dirty::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--alert);margin-left:7px}
+.pop section{border-top:1px solid var(--line);margin-top:14px}
+.pop section h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{font:500 12px/1 var(--ft);padding:4px 8px;border-radius:99px;background:var(--soft);color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btnrow .btn{display:inline-flex;align-items:center;margin:0;font:500 15px/1 var(--ft);height:44px;cursor:pointer}
+.check{display:flex;gap:8px;align-items:center;font-weight:400;margin:10px 0 0}
+.check input{width:18px;height:18px;accent-color:var(--rose)}
+.savestat{margin:4px 0 0;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:15px}
+.savestat[data-kind=warn]{background:color-mix(in srgb,var(--warn) 14%,var(--bg));color:var(--warn)}
+#savePop .note{font-size:14px}
+/* Instructions */
+.help{max-width:780px;padding-block:8px 80px}
+.help h2{font:600 28px/1.2 var(--fh);margin:34px 0 8px}
+.help h3{font:600 18px/1.3 var(--ft);margin:22px 0 6px}
+.help p,.help li{font-size:16px}
+.help li{margin:6px 0}
+.help ol,.help ul{padding-left:24px}
+.help .toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.help .toc a{display:inline-block;padding:6px 12px;border-radius:99px;background:var(--soft);text-decoration:none;font-weight:500}
+.help .box{border:1px solid var(--line);border-left:5px solid var(--pink);border-radius:10px;padding:12px 16px;margin:14px 0;background:var(--card)}
+.help .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:12px 0}
+.help .cols>div{border:1px solid var(--line);border-top:5px solid var(--pink);border-radius:12px;padding:4px 18px 12px}
+.help pre{background:var(--soft);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;line-height:1.45}
+.help code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:5px}
+.help pre code{background:none;padding:0}
+.help kbd{font:500 .9em var(--ft);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+#fbConfig{font:14px/1.45 ui-monospace,Consolas,monospace;min-height:150px}
+@media(max-width:820px){
+.layout{grid-template-columns:minmax(0,1fr);gap:8px}
+details.side{border:1px solid var(--line);border-radius:12px;padding:0 14px}
+details.side>summary{display:flex;justify-content:space-between;min-height:48px;align-items:center;cursor:pointer;font-weight:600}
+details.side[open]{padding-bottom:14px}
+}
+@media(max-width:560px){
+.row4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.row4 .wide{grid-column:1/-1}
+.row2{grid-template-columns:minmax(0,1fr)}
+.top .wrap{align-items:center}
+.searchrow select{flex:1 1 140px}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1><button type="button" class="namebtn" id="nameBtn" title="Click to rename">Reading Room</button><input class="namein" id="nameIn" maxlength="60" aria-label="Library name" hidden></h1>
+  <p class="count" id="count">Opening your library…</p>
+  <span class="state" id="state">Connecting</span>
+  <div class="tools">
+    <button class="btn quiet" id="helpBtn" type="button" aria-pressed="false">Instructions</button>
+    <button class="btn quiet" id="saveMenuBtn" type="button" aria-expanded="false" aria-controls="savePop">Save</button>
+    <button class="btn quiet" id="appearBtn" type="button" aria-expanded="false" aria-controls="appear">Appearance</button>
+    <button class="btn quiet" id="signOutBtn" type="button" hidden>Sign out</button>
+  </div>
+  <button class="btn pri" id="addBtn" type="button">Add paper</button>
+</div></header>
+
+<main class="wrap">
+  <nav class="tabs" id="tabs" aria-label="Library and projects">
+    <button type="button" id="tabLib" data-proj="" aria-current="page">Library <span class="tn" id="tabLibN"></span></button>
+    <span id="projTabs" class="projtabs"></span>
+    <button type="button" class="newproj" id="newProjBtn">+ New project</button>
+    <input class="in newprojin" id="newProjIn" maxlength="60" placeholder="Project name, then Enter" aria-label="New project name" hidden>
+  </nav>
+  <div id="libView">
+  <div class="projbar" id="projBar" hidden>
+    <span class="faint">Project</span>
+    <h2 id="projName"></h2><input class="in" id="projNameIn" maxlength="60" aria-label="Project name" hidden>
+    <span class="grow"></span>
+    <button class="btn quiet" id="projRename" type="button">Rename</button>
+    <button class="btn quiet danger" id="projDel" type="button">Delete project</button>
+  </div>
+  <div class="searchrow">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <input id="q" type="search" placeholder="Search titles, authors, notes, tags…  (press / to focus)" aria-label="Search" autocomplete="off">
+    </div>
+    <select id="scope" aria-label="Search in">
+      <option value="all">Search everything</option>
+      <option value="notes">Only my notes</option>
+      <option value="authors">Only authors</option>
+      <option value="title">Title and abstract</option>
+    </select>
+    <select id="sort" aria-label="Sort">
+      <option value="added">Recently added</option>
+      <option value="edited">Recently edited</option>
+      <option value="year">Newest year</option>
+      <option value="title">Title A to Z</option>
+    </select>
+    <div class="viewseg" role="group" aria-label="Show papers as">
+      <button type="button" data-view="cards" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>Cards</button>
+      <button type="button" data-view="list" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="3" rx="1.2"/><rect x="2" y="8.5" width="16" height="3" rx="1.2"/><rect x="2" y="14" width="16" height="3" rx="1.2"/></svg>List</button>
+    </div>
+    <button class="btn selbtn" id="selectBtn" type="button" aria-pressed="false" title="Tick papers to export them or add them to a project">Select and/or export</button>
+  </div>
+  <div class="active" id="active"></div>
+
+  <div class="layout">
+    <details class="side" id="filt">
+      <summary>Filters <span id="filtCount"></span></summary>
+      <h2>Reading status</h2>
+      <div class="seg" id="status"></div>
+      <h2>Author</h2>
+      <input class="in" id="fAuthor" list="authorList" placeholder="Type a name" autocomplete="off">
+      <datalist id="authorList"></datalist>
+      <div id="authors" style="margin-top:6px"></div>
+      <h2>Tags</h2>
+      <div class="tags" id="tagFilter"></div>
+    </details>
+    <section class="cards" id="cards" aria-live="polite"><div class="empty"><h3>Opening your library…</h3></div></section>
+  </div>
+  </div>
+
+  <article class="help" id="helpView" hidden>
+    <p style="margin-top:18px"><button class="btn" type="button" id="helpBack">← Back to your library</button></p>
+    <ul class="toc">
+      <li><a href="#h-start">Getting started</a></li>
+      <li><a href="#h-import">Importing a library</a></li>
+      <li><a href="#h-save">Saving your library</a></li>
+      <li><a href="#h-cloud">Using it on other computers</a></li>
+      <li><a href="#h-projects">Projects</a></li>
+      <li><a href="#h-pdf">PDFs</a></li>
+      <li><a href="#h-export">Exporting to EndNote, Zotero or Excel</a></li>
+      <li><a href="#h-firebase">Connect to Firebase for free storage (optional)</a></li>
+      <li><a href="#h-look">Name and appearance</a></li>
+    </ul>
+
+    <h2 id="h-start">Getting started</h2>
+    <ol>
+      <li>Click <b>Add paper</b>. Paste a PMID, DOI, PubMed link, BibTeX or RIS and click <b>Look it up</b>, or drop in the paper's PDF. The details come from PubMed and Crossref (no AI).</li>
+      <li>Check the details and click <b>Save paper</b>. After that, everything you type saves as you go.</li>
+      <li>Add notes, tags and a reading status. New papers start as <b>Read</b>.</li>
+      <li>Search with the box at the top (press <kbd>/</kbd> to jump to it). Click an author, a tag or a status to filter. <b>Copy citation</b> in a paper's details gives APA, MLA, Chicago, Vancouver, Harvard, Nature or BibTeX.</li>
+    </ol>
+    <p>You can't add the same paper twice: a matching DOI, PMID or title is caught and you are shown the copy you already have.</p>
+    <p><b>Corresponding authors</b> are shown in bold on cards. They are found automatically when the paper is in PubMed (the author with an email address in their affiliation). To set one yourself, put a <code>*</code> after their name in the Authors box.</p>
+    <p>The Author list on the left shows your 7 most frequent authors. Click <b>See more</b> for the rest.</p>
+
+    <h2 id="h-import">Importing a library</h2>
+    <p>Already have your papers somewhere else? Bring them all in at once instead of adding them one by one. Everything below is under <b>Save</b> at the top of the page. Papers you already have (same DOI, PMID or title) are never doubled, so importing the same file twice is safe.</p>
+
+    <h3>From EndNote, Zotero or Mendeley</h3>
+    <ol>
+      <li>Export your library from that program as a file:
+        <ul>
+          <li><b>EndNote:</b> select the references (<kbd>Ctrl</kbd>+<kbd>A</kbd>, or <kbd>⌘</kbd>+<kbd>A</kbd> on a Mac, for all), then <b>File › Export…</b> and set the file type to <b>XML</b>. A RIS file (Output style <b>RefMan (RIS) Export</b>) works too.</li>
+          <li><b>Zotero:</b> right-click <b>My Library</b> (or one collection) › <b>Export Library…</b> (or <b>Export Collection…</b>), choose <b>RIS</b>, tick <b>Export Notes</b>, click OK.</li>
+          <li><b>Mendeley:</b> select the papers, then <b>File › Export</b> as RIS or BibTeX.</li>
+          <li><b>PubMed:</b> on a search results page, <b>Send to › Citation manager</b> gives a .nbib file, which also works.</li>
+        </ul></li>
+      <li>Here, click <b>Save › Choose a file to import</b> and pick that file. A message tells you how many papers came in and how many were skipped as duplicates.</li>
+    </ol>
+    <p><b>What comes across:</b> title, authors, journal, year, volume, pages, DOI, PMID, abstract, keywords (as tags) and the notes you wrote there. EndNote's Read / Reading / To read label becomes the reading status; everything else starts as <b>Read</b>. PDFs don't come across; attach them afterwards from a paper's details.</p>
+    <p><b>Into a project:</b> open a project tab before importing and the papers also go into that project, including ones already in your Library. That's a quick way to turn a Zotero collection or an EndNote group into a project.</p>
+
+    <h3>From another Reading Room library</h3>
+    <p>To combine libraries, for example one a friend sent you or one from another computer, click <b>Save › Open a backup or library file</b> and pick their library file (<code>.html</code>), a <code>.json</code> backup, or the <code>reading-room-data.js</code> file from an auto-save folder. Their papers, notes and projects are added to yours. When the same paper is in both, the more recently edited version is kept. PDFs inside a library file come along too.</p>
+
+    <h3>Single papers</h3>
+    <p>For one paper at a time, use <b>Add paper</b>: paste its PMID, DOI, PubMed link, BibTeX or RIS, or drop in its PDF.</p>
+    <p>Large libraries: this browser keeps roughly a few thousand papers with abstracts. If an import is too big, it stops with a message and nothing is half-imported. Import part of the library at a time, or connect to Firebase.</p>
+
+    <h2 id="h-save">Saving your library</h2>
+    <p>Your papers are always kept in this browser on this computer as you work. To keep a copy you control, and to open your library elsewhere, save it to a folder or a file. Click <b>Save</b> at the top. Which option you get depends on your browser:</p>
+    <div class="cols">
+      <div>
+        <h3>Chrome or Edge: auto-save to a folder</h3>
+        <ol>
+          <li>Click <b>Save</b>, then <b>Choose a folder</b>.</li>
+          <li>Pick or make a folder, for example <code>OneDrive/Reading Room</code>, and allow editing when the browser asks.</li>
+          <li>Done. Every change is saved there within a couple of seconds. The folder holds:
+            <ul><li><code>Reading Room.html</code>, the app (open this one)</li><li><code>reading-room-data.js</code>, your papers and notes</li><li><code>pdfs/</code>, your PDFs</li></ul></li>
+        </ol>
+        <p>When you come back, the browser may ask you to allow the folder again. Click <b>Save</b> and then <b>Reconnect folder</b>.</p>
+      </div>
+      <div>
+        <h3>Firefox, Safari or any browser: save as one file</h3>
+        <ol>
+          <li>Click <b>Save</b>, then <b>Download library file</b>.</li>
+          <li>You get one file, <code>Reading Room.html</code>, with the app and all your papers inside it (and your PDFs, if that box is ticked).</li>
+          <li>Move it where you keep things, for example your OneDrive folder, replacing the older copy.</li>
+          <li>Open that file whenever you want your library.</li>
+        </ol>
+        <p><b>Tip:</b> in Firefox, go to <b>Settings › General › Downloads</b> and choose <b>Always ask you where to save files</b>. Then you can save straight into your OneDrive folder and replace the old file.</p>
+      </div>
+    </div>
+    <div class="box"><b>Before you close the tab:</b> if there are changes that are not in your folder or file yet, the browser asks whether you really want to leave. Click <b>Cancel</b> (or <b>Stay on page</b>), then <b>Save</b>. The red dot next to <b>Save</b> also means there are unsaved changes.</div>
+    <p><b>Backups:</b> <b>Save › Download backup (.json)</b> makes a small backup of your papers and notes, without PDFs. <b>Open a backup or library file</b> brings papers in from a backup or from a library file. Papers you already have are not doubled, and the newer version of each paper is kept.</p>
+
+    <h2 id="h-cloud">Using it on other computers</h2>
+    <ol>
+      <li>Save your library into a cloud-synced folder: OneDrive, Google Drive, Dropbox or iCloud Drive. Use the folder option in Chrome or Edge, or move the downloaded file there in Firefox.</li>
+      <li>On the other computer, open the same folder in File Explorer or Finder, not on the cloud's website, and double-click <code>Reading Room.html</code>. Your papers appear.</li>
+      <li>If you use the auto-save folder there too (Chrome or Edge), click <b>Save › Choose a folder</b> and pick that same folder. Both computers then save into it, and the newer version of each paper wins.</li>
+    </ol>
+    <p>The file has to be opened from the computer: a cloud's website shows the file's code instead of running it. In OneDrive, right-click the folder and choose <b>Always keep on this device</b> so the PDFs are there when you are offline.</p>
+    <p>To share your library with someone, send them the library file (or the whole folder). They get their own copy: their changes don't affect yours.</p>
+
+    <h2 id="h-projects">Projects</h2>
+    <p>The <b>Library</b> tab always has every paper. Projects are extra tabs for groups of papers, for example one per thesis chapter, grant or class. A paper can be in several projects. It is the same paper everywhere: notes and tags you change show up in Library and in every project it is in.</p>
+    <ul>
+      <li><b>Make a project:</b> click <b>+ New project</b> at the end of the tabs, type a name and press <kbd>Enter</kbd>.</li>
+      <li><b>When adding a paper:</b> tick the project(s) under <b>Projects</b> in the form. If you add a paper while a project tab is open, that project is already ticked.</li>
+      <li><b>After adding:</b> drag a card (or list row) from Library onto a project's tab. Or open the paper and tick the project. To add many at once, use <b>Select and/or export</b>, tick them, and choose the project in <b>Add to project…</b> at the bottom (or drag one of the ticked cards).</li>
+      <li><b>Take a paper out of a project:</b> click <b>Remove from project</b> on its card in that project, or untick the project in its details. It stays in Library.</li>
+      <li><b>Rename or delete a project:</b> open its tab and use the buttons next to its name. Deleting a project keeps all its papers in Library.</li>
+    </ul>
+    <p>Searching, filters and the author and tag lists on the left work within the tab that is open. Projects are saved with your library: in the auto-save folder, the library file, .json backups and Firebase.</p>
+
+    <h2 id="h-pdf">PDFs</h2>
+    <ul>
+      <li>Drop a PDF into <b>Add paper</b> to fill in the details from it; the PDF is attached to the paper. For a saved paper, use <b>Attach PDF</b> in its details.</li>
+      <li><b>Open PDF</b> appears on the paper's card, its list row and in its details.</li>
+      <li>PDFs are saved in the auto-save folder (<code>pdfs/</code>), and in the library file when <b>Include PDFs</b> is ticked. They are not in .json backups or in Firebase. Big PDFs make the library file big.</li>
+    </ul>
+
+    <h2 id="h-export">Exporting to EndNote, Zotero or Excel</h2>
+    <ol>
+      <li>Click <b>Select and/or export</b> (next to Cards / List). Tick the papers you want, or filter the library first and click <b>Select all shown</b>.</li>
+      <li>In the bar at the bottom, pick a format and click <b>Export</b>.</li>
+    </ol>
+    <ul>
+      <li><b>CSV</b> opens in Excel or Google Sheets: one row per paper, with authors, journal, DOI, PMID, status, tags, your notes and the abstract.</li>
+      <li><b>EndNote (.xml)</b>: in EndNote choose <b>File › Import › File…</b>, pick the file, and set <b>Import Option</b> to <b>EndNote generated XML</b>. Your notes go into EndNote's Research Notes, tags into Keywords and reading status into Label.</li>
+      <li><b>Zotero, Mendeley (.ris)</b>: in Zotero choose <b>File › Import…</b> › <b>A file</b> and pick it. Tags come in as Zotero tags and your notes as a Zotero note on each paper. EndNote and Mendeley can read .ris files too.</li>
+      <li><b>BibTeX (.bib)</b> is for LaTeX and Overleaf (Zotero reads it too).</li>
+    </ul>
+    <p>PDFs are not part of these exports. Attach them in EndNote or Zotero afterwards if you want them there.</p>
+
+    <h2 id="h-firebase">Connect to Firebase for free storage (optional)</h2>
+    <p>Firebase is Google's free online database. Use it if you want your library to sync by itself between computers and your phone, with Google sign-in, instead of saving to a folder or file. It takes about 20 minutes. PDFs stay on each computer.</p>
+    <div class="box">Google sign-in only works when Reading Room is on a website, not when it is opened as a file from your computer. Step 6 puts it on a free GitHub Pages website.</div>
+    <ol>
+      <li>Go to <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a>, click <b>Create a project</b> and give it a name. Google Analytics is not needed.</li>
+      <li><b>Build › Authentication › Get started › Sign-in method › Google › Enable</b>, pick your support email and save.</li>
+      <li><b>Build › Firestore Database › Create database</b>. Choose a location near you and <b>production mode</b>.</li>
+      <li>In Firestore, open the <b>Rules</b> tab, replace everything with the rules below, put your Google email where it says <code>YOUR_GOOGLE_EMAIL</code> and click <b>Publish</b>. This means only you can read or change your papers.
+        <pre><code id="fbRules">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/papers/{paperId} {
+      allow read, write: if request.auth != null
+        &amp;&amp; request.auth.uid == uid
+        &amp;&amp; request.auth.token.email == "YOUR_GOOGLE_EMAIL";
+    }
+  }
+}</code></pre>
+        <button class="btn" type="button" id="copyRules">Copy the rules</button></li>
+      <li><b>Project settings</b> (gear icon) <b>› Your apps › Web (&lt;/&gt;)</b>. Register the app with any nickname (skip Firebase Hosting). Copy the <code>firebaseConfig = { … }</code> block it shows.</li>
+      <li>Put Reading Room on GitHub Pages: make a new GitHub repository, upload this app's HTML file renamed to <code>index.html</code>, then <b>Settings › Pages › Deploy from a branch › main › Save</b>. A minute later it is at <code>https://YOUR-USERNAME.github.io/REPOSITORY-NAME/</code>.</li>
+      <li>Back in Firebase: <b>Authentication › Settings › Authorized domains › Add domain</b>, and add <code>YOUR-USERNAME.github.io</code>.</li>
+      <li>Open your GitHub Pages site, come to this Instructions tab, paste the <code>firebaseConfig</code> block below and click <b>Connect</b>. Then sign in with Google.</li>
+      <li>To bring your papers along, first <b>Save › Download backup (.json)</b> from where they are now. After signing in, use <b>Save › Open a backup or library file</b>.</li>
+    </ol>
+    <label for="fbConfig">Your firebaseConfig</label>
+    <textarea class="in" id="fbConfig" spellcheck="false" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;…&quot;,&#10;  authDomain: &quot;…firebaseapp.com&quot;,&#10;  projectId: &quot;…&quot;,&#10;  appId: &quot;…&quot;&#10;};"></textarea>
+    <div class="btnrow"><button class="btn pri" type="button" id="fbConnect">Connect</button><button class="btn" type="button" id="fbDisconnect" hidden>Disconnect Firebase</button></div>
+    <p class="msg" id="fbMsg"></p>
+    <p class="note">The settings are kept in this browser. The apiKey in them only names your project and is safe to have on a website: the rules in step 4 are what protect your papers. Disconnecting goes back to saving in this browser; your Firebase data stays in Firebase.</p>
+
+    <h2 id="h-look">Name and appearance</h2>
+    <ul>
+      <li>Click the name at the top of the page to rename your library. The name is used for the library file and the folder's app file.</li>
+      <li><b>Appearance</b> sets the theme color, light or dark, and fonts. <b>Cards / List</b> next to the search box changes how papers are shown. Your choices are saved with your library (auto-save folder, library file, .json backup and Firebase), so they come with you to other computers. If you change them in two places, the most recent choice wins. Importing someone else's library does not change your look.</li>
+      <li>Reading statuses and tags each have their own color. A tag keeps the same color everywhere.</li>
+    </ul>
+  </article>
+</main>
+
+<div class="selbar" id="selbar" hidden role="region" aria-label="Selected papers">
+  <div class="wrap selin">
+    <b id="selCount" aria-live="polite">0 selected</b>
+    <button class="btn" id="selAll" type="button">Select all shown</button>
+    <button class="btn quiet" id="selNone" type="button">Clear</button>
+    <select id="selProj" aria-label="Add selected papers to a project"></select>
+    <span class="grow"></span>
+    <select id="expFmt" aria-label="Export format">
+      <option value="csv">CSV (Excel, Google Sheets)</option>
+      <option value="endnote">EndNote (.xml)</option>
+      <option value="ris">Zotero, Mendeley (.ris)</option>
+      <option value="bibtex">BibTeX (.bib)</option>
+    </select>
+    <button class="btn pri" id="expBtn" type="button">Export</button>
+    <button class="btn quiet" id="selDone" type="button">Done</button>
+  </div>
+</div>
+
+<div class="pop" id="savePop" hidden role="dialog" aria-labelledby="saveTitle">
+  <div class="poph"><h2 id="saveTitle">Save or import</h2><button class="btn quiet" id="saveClose" type="button">Done</button></div>
+  <p class="savestat" id="saveStat"></p>
+  <section id="folderBox">
+    <h3>Auto-save to a folder <span class="badge">Chrome, Edge</span></h3>
+    <p class="note" id="folderText"></p>
+    <div class="btnrow"><button class="btn pri" id="folderBtn" type="button">Choose a folder</button><button class="btn quiet" id="folderStop" type="button" hidden>Stop auto-saving</button></div>
+  </section>
+  <section id="fileBox">
+    <h3>Save as one file <span class="badge">Any browser</span></h3>
+    <p class="note">Downloads one .html file with this app and all your papers inside. Open it on any computer to see your library.</p>
+    <label class="check"><input type="checkbox" id="incPdf" checked> Include PDFs <span class="faint" id="pdfSize"></span></label>
+    <div class="btnrow"><button class="btn pri" id="fileBtn" type="button">Download library file</button></div>
+  </section>
+  <section>
+    <h3>Backups</h3>
+    <div class="btnrow"><button class="btn" id="exportBtn" type="button">Download backup (.json)</button><label class="btn" id="importLbl">Open a backup or library file<input type="file" id="importFile" accept=".json,.html,.htm,application/json,text/html" hidden></label></div>
+  </section>
+  <section id="refBox">
+    <h3>Import from EndNote, Zotero or Mendeley</h3>
+    <p class="note">Export your library from there as RIS, BibTeX or EndNote XML, then choose that file here. Papers you already have are skipped.</p>
+    <div class="btnrow"><label class="btn" id="refImportLbl">Choose a file to import<input type="file" id="refFile" accept=".ris,.bib,.bibtex,.xml,.nbib,.txt" hidden></label></div>
+    <p class="note" id="refMsg" aria-live="polite"></p>
+  </section>
+  <p class="note" style="margin-top:14px"><button type="button" class="linkbtn" data-help="h-save">How saving works</button> · <button type="button" class="linkbtn" data-help="h-import">How to export from EndNote or Zotero</button></p>
+</div>
+
+<div class="pop" id="appear" hidden role="dialog" aria-labelledby="appearTitle">
+  <div class="poph"><h2 id="appearTitle">Appearance</h2><button class="btn quiet" id="appearClose" type="button">Done</button></div>
+  <h3>Theme color</h3>
+  <div class="swatches" id="swatches"></div>
+  <label class="custom" for="accentPick">Custom color <input type="color" id="accentPick" value="#bfe3f2"></label>
+  <h3>Light or dark</h3>
+  <div class="seg" id="themeSeg">
+    <button type="button" data-theme-pick="system">Match my computer</button>
+    <button type="button" data-theme-pick="light">Light</button>
+    <button type="button" data-theme-pick="dark">Dark</button>
+  </div>
+  <h3><label for="fontHead" style="margin:0;font:inherit">Heading font</label></h3>
+  <select class="in" id="fontHead"></select>
+  <h3><label for="fontText" style="margin:0;font:inherit">Text font</label></h3>
+  <select class="in" id="fontText"></select>
+  <p class="sample" id="fontSample"><b>Single-cell RNA sequencing of microglia</b><span>Hammond, Dufort … Stevens · Immunity 2019. Notes, authors and buttons use the text font.</span></p>
+  <button class="btn" id="appearReset" type="button" style="margin-top:14px">Reset to default</button>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="panel" id="panel" hidden aria-labelledby="pTitle" role="dialog">
+  <div class="ph"><h2 id="pTitle">Add a paper</h2><button class="btn quiet" id="closeBtn" type="button">Close</button></div>
+  <div class="pb">
+    <details class="imp" id="imp" open>
+      <summary>Fill in automatically</summary>
+      <label for="paste" style="margin-top:4px">Paste a PMID, DOI, PubMed link, BibTeX or RIS</label>
+      <textarea class="in" id="paste" rows="3" placeholder="30471926   or   10.1016/j.immuni.2018.11.004"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri" id="fillBtn" type="button">Look it up</button></div>
+      <div class="drop" id="drop">
+        Or drop a PDF (kept so you can open it later), .bib, .ris or .nbib file here, or <label class="pick" style="display:inline;margin:0;font-weight:500">choose a file<input type="file" id="file" accept=".pdf,.bib,.ris,.nbib,.txt,application/pdf"></label>
+      </div>
+      <p class="msg" id="impMsg"></p>
+      <p class="note">Details come from PubMed and Crossref, the official records. A PDF is searched for its DOI, which is then looked up, and the PDF is attached to the paper. No AI is used.</p>
+    </details>
+    <div class="dup" id="dup" hidden role="status">
+      <span id="dupText"></span>
+      <button class="btn" id="dupOpen" type="button">Open it</button>
+    </div>
+    <form id="form" autocomplete="off">
+      <label for="f_title">Title</label>
+      <textarea class="in" id="f_title" rows="2"></textarea>
+      <label for="f_authors">Authors, one per line (Last, First). A * after a name marks the corresponding author</label>
+      <textarea class="in" id="f_authors" rows="3"></textarea>
+      <div class="row4">
+        <div class="wide"><label for="f_journal">Journal</label><input class="in" id="f_journal"></div>
+        <div><label for="f_year">Year</label><input class="in" id="f_year" inputmode="numeric" maxlength="4"></div>
+        <div><label for="f_volume">Volume</label><input class="in" id="f_volume"></div>
+        <div><label for="f_pages">Pages</label><input class="in" id="f_pages"></div>
+      </div>
+      <div class="row2">
+        <div><label for="f_pmid">PMID</label><div class="withlink"><input class="in" id="f_pmid" inputmode="numeric" placeholder="30471926"><a id="pmidLink" href="#" target="_blank" rel="noopener" hidden>Open in PubMed</a></div></div>
+        <div><label for="f_doi">DOI</label><div class="withlink"><input class="in" id="f_doi" placeholder="10.xxxx/…"><a id="doiLink" href="#" target="_blank" rel="noopener" hidden>Open</a></div></div>
+      </div>
+      <label>PDF</label>
+      <div class="pdfrow">
+        <span class="pdfname" id="pdfName">No PDF attached</span>
+        <button class="btn pri" type="button" id="pdfOpen" hidden>Open PDF</button>
+        <label class="btn" id="pdfAttachLbl">Attach PDF<input type="file" id="pdfAttach" accept="application/pdf,.pdf" hidden></label>
+        <button class="btn quiet" type="button" id="pdfRemove" hidden>Remove</button>
+      </div>
+      <p class="note" id="pdfNote">PDFs are kept in this browser, and go into your auto-save folder or library file when you save. They are not in .json backups or Firebase.</p>
+      <label for="f_url">Other link (OneDrive, lab page…)</label>
+      <div class="withlink"><input class="in" id="f_url" placeholder="https://"><a id="urlLink" href="#" target="_blank" rel="noopener" hidden>Open</a></div>
+      <div class="row2">
+        <div><label for="f_status">Reading status</label><select class="in" id="f_status" style="height:44px"><option value="to-read">To read</option><option value="reading">Reading</option><option value="read">Read</option></select></div>
+        <div><label for="f_tag">Tags (Enter to add)</label><input class="in" id="f_tag" list="tagList" placeholder="microglia, methods…"><datalist id="tagList"></datalist></div>
+      </div>
+      <div class="chiprow" id="tagChips" style="margin-top:8px"></div>
+      <div id="projField">
+        <label id="projPickLbl">Projects (the paper is always in Library too)</label>
+        <div class="projpick" id="projPick" role="group" aria-labelledby="projPickLbl"></div>
+      </div>
+      <label for="f_notes">My notes</label>
+      <textarea class="in" id="f_notes" placeholder="What the paper shows, methods worth copying, how it relates to my project…"></textarea>
+      <label for="f_abstract">Abstract</label>
+      <textarea class="in" id="f_abstract" rows="5"></textarea>
+    </form>
+    <textarea class="in copybox" id="copyBox" readonly hidden aria-label="Text to copy"></textarea>
+  </div>
+  <div class="unsaved" id="unsaved" hidden>
+    <span>This paper is not saved yet.</span>
+    <button class="btn" id="discardBtn" type="button">Discard</button>
+    <button class="btn" id="keepBtn" type="button">Keep editing</button>
+    <button class="btn pri" id="saveCloseBtn" type="button">Save and close</button>
+  </div>
+  <div class="pf">
+    <span class="saved" id="saved"></span>
+    <select id="citeStyle" aria-label="Citation style">
+      <option value="apa">APA 7</option>
+      <option value="mla">MLA 9</option>
+      <option value="chicago">Chicago (author-date)</option>
+      <option value="vancouver">Vancouver / NLM</option>
+      <option value="harvard">Harvard</option>
+      <option value="nature">Nature</option>
+      <option value="bibtex">BibTeX</option>
+    </select>
+    <button class="btn" id="citeBtn" type="button">Copy citation</button>
+    <button class="btn danger" id="delBtn" type="button">Delete</button>
+    <button class="btn pri" id="saveBtn" type="button">Save paper</button>
+  </div>
+  <p class="preview" id="citePreview" aria-live="polite"></p>
+</aside>
+<div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastBtn" type="button" hidden>Undo</button></div>
+
+<!-- A downloaded library file carries its papers (and PDFs) in these two blocks. -->
+<script type="application/json" id="rr-data"></script>
+<script type="application/json" id="rr-pdfs"></script>
+<!-- In an auto-save folder, the papers sit next to this file in reading-room-data.js. -->
+<script src="reading-room-data.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+// Take the carried data out first, then keep a clean copy of this page to write into library files and folders
+const readJSON=s=>{try{return s&&s.trim()?JSON.parse(s):null;}catch(e){console.error('Could not read the saved data in this file',e);return null;}};
+const FILE_LIB=readJSON($('#rr-data').textContent),FILE_PDFS=readJSON($('#rr-pdfs').textContent);
+const FOLDER_LIB=window.READING_ROOM_DATA&&typeof window.READING_ROOM_DATA==='object'?window.READING_ROOM_DATA:null;
+$('#rr-data').textContent='';$('#rr-pdfs').textContent='';
+const APP_SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const STATUS={'to-read':'To read','reading':'Reading','read':'Read'};
+// Each tag gets a fixed color picked from its name, so "methods" is the same color everywhere
+const TAG_HUES=[350,25,48,85,125,165,190,215,240,265,290,320];
+function tagHue(t){let h=0;for(const c of norm(t))h=(h*31+c.charCodeAt(0))>>>0;return TAG_HUES[h%TAG_HUES.length];}
+const tagStyle=t=>`style="--h:${tagHue(t)}"`;
+const F={q:'',scope:'all',author:'',tags:new Set(),status:'all',sort:'added',project:''};
+// The papers on the open tab: all of them in Library, or one project's
+const scoped=()=>F.project?papers.filter(p=>(p.projects||[]).includes(F.project)):papers;
+const LS='paper-library-v1';
+let papers=[],mode='loading',col=null,local={},connected=false;
+
+// ---------- storage: Firebase when it is set up, otherwise this browser (plus a folder or file you save to) ----------
+const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+const FB_KEY='reading-room-firebase';
+const storedFb=()=>{try{return JSON.parse(lsGet(FB_KEY)||'null');}catch(e){return null;}};
+const CFG=window.PAPER_LIBRARY_FIREBASE||storedFb();
+const FB='https://www.gstatic.com/firebasejs/10.12.2/';
+let auth=null,unsub=null;
+const setState=(t,k)=>{const e=$('#state');e.textContent=t;e.dataset.kind=k||'';};
+const fromLocal=()=>{papers=Object.entries(local).map(([id,v])=>({...v,id}));};
+// Bookkeeping for browser mode: deleted ids (so a deletion carries over to other copies), last change, last save to a folder or file
+const K_TOMB='paper-library-deleted',K_CHANGED='paper-library-changed',K_SYNCED='paper-library-synced',K_HOW='paper-library-synced-how';
+let tomb={};try{tomb=JSON.parse(lsGet(K_TOMB)||'{}')||{};}catch(e){}
+let changedAt=+lsGet(K_CHANGED)||0,syncedAt=+lsGet(K_SYNCED)||0,syncedHow=lsGet(K_HOW)||'';
+const saveTomb=()=>lsSet(K_TOMB,JSON.stringify(tomb));
+// Unsaved: changed since the last save to a folder or file, or papers that were never saved anywhere
+const dirty=()=>mode==='local'&&(changedAt>syncedAt||(!syncedAt&&papers.length>0));
+function markChanged(){changedAt=Date.now();lsSet(K_CHANGED,String(changedAt));folderQueue();saveState();}
+function markSynced(how){syncedAt=Date.now();syncedHow=how;lsSet(K_SYNCED,String(syncedAt));lsSet(K_HOW,how);saveState();}
+function useLocal(){
+  mode='local';col=null;
+  try{local=JSON.parse(localStorage.getItem(LS)||'{}')||{};}catch(e){local={};}
+  loadLocalProjects();fromLocal();
+  // Opened from a library file or a folder: bring its papers in (newer version of each paper wins)
+  const fresh=!papers.length&&!changedAt;
+  const n=mergeIn(FILE_LIB)+mergeIn(FOLDER_LIB);
+  if(fresh&&n){changedAt=Date.now();lsSet(K_CHANGED,String(changedAt));markSynced(FOLDER_LIB?'folder':'file');}
+  if(FILE_PDFS)importPdfs(FILE_PDFS);
+  render();saveState();folderStart();
+}
+function saveLocal(){
+  try{localStorage.setItem(LS,JSON.stringify(local));}
+  catch(e){setState('This browser is not keeping saved data.','warn');throw {code:'browser-storage-blocked',message:String(e&&e.name||e)};}
+}
+// The paper is stored before the list is redrawn, so a drawing problem is not reported as a failed save
+const safeRender=()=>{try{render();}catch(e){console.error('Redraw failed',e);}};
+async function put(id,obj){
+  if(mode==='firebase'){if(!col)throw {code:'signed-out'};await col.doc(id).set(obj);return;}
+  const before=local[id];local[id]=obj;
+  try{saveLocal();}catch(e){if(before)local[id]=before;else delete local[id];throw e;}
+  if(tomb[id]){delete tomb[id];saveTomb();}
+  fromLocal();safeRender();markChanged();
+}
+// Many papers at once (importing a library): one write instead of one per paper
+async function putMany(entries){
+  if(!entries.length)return;
+  if(mode==='firebase'){
+    if(!col)throw {code:'signed-out'};
+    for(let i=0;i<entries.length;i+=400){const b=firebase.firestore().batch();for(const [id,o] of entries.slice(i,i+400))b.set(col.doc(id),o);await b.commit();}
+    return;
+  }
+  const before=local;local={...local};
+  for(const [id,o] of entries){local[id]=o;delete tomb[id];}
+  try{saveLocal();}catch(e){local=before;throw e;}
+  saveTomb();fromLocal();safeRender();markChanged();
+}
+async function remove(id){
+  if(mode==='firebase'){if(!col)throw {code:'signed-out'};await col.doc(id).delete();return;}
+  delete local[id];saveLocal();tomb[id]=Date.now();saveTomb();fromLocal();safeRender();markChanged();
+}
+// The whole library as one object: what goes into a library file or a folder
+function libObj(){
+  const ps={};for(const p of papers){const {id,...b}=p;ps[id]=b;}
+  return {app:'reading-room',version:2,savedAt:Date.now(),name:libName(),nameAt:nameAt(),papers:ps,deleted:tomb,projects,appearance:P};
+}
+// ---------- projects: named groups of papers. A paper lists its project ids in p.projects and is always in Library too ----------
+// Each project is {id,name,added,edited,deleted?}; a deleted project is kept (marked) so the deletion carries over to other copies.
+const PROJ_KEY='reading-room-projects';
+let projects=[];
+const liveProjects=()=>projects.filter(j=>j&&!j.deleted).sort((a,b)=>(a.added||0)-(b.added||0));
+const projById=id=>liveProjects().find(j=>j.id===id);
+function loadLocalProjects(){try{const v=JSON.parse(lsGet(PROJ_KEY)||'[]');projects=Array.isArray(v)?v:[];}catch(e){projects=[];}}
+async function saveProjects(){
+  if(mode==='firebase'){if(!col)throw {code:'signed-out'};await col.doc('_projects').set({kind:'projects',list:projects});return;}
+  lsSet(PROJ_KEY,JSON.stringify(projects));markChanged();
+}
+// Combine projects from another copy: for each project the newer edit wins. Returns true if anything changed.
+function mergeProjects(list){
+  if(!Array.isArray(list))return false;
+  let ch=false;
+  for(const j of list){
+    if(!j||typeof j.id!=='string'||typeof j.name!=='string')continue;
+    const i=projects.findIndex(x=>x.id===j.id);
+    if(i<0){projects.push({...j});ch=true;}
+    else if((j.edited||0)>(projects[i].edited||0)){projects[i]={...j};ch=true;}
+  }
+  return ch;
+}
+// Combine another copy of the library with this one: for each paper the newer edit wins, and deletions carry over
+function mergeIn(lib){
+  if(mode!=='local'||!lib||typeof lib!=='object')return 0;
+  let src=lib.papers||{};
+  if(Array.isArray(src)){const o={};for(const p of src)if(p&&p.id)o[p.id]=p;src=o;}
+  const del={...tomb};
+  for(const [id,t] of Object.entries(lib.deleted||{}))if(+t&&(!del[id]||del[id]<+t))del[id]=+t;
+  let n=0;
+  for(const [id,raw] of Object.entries(src)){
+    if(!raw||typeof raw!=='object'||typeof raw.title!=='string'||!/^[\w-]{1,80}$/.test(id))continue;
+    const {id:_,...p}=raw;
+    if(del[id]&&del[id]>=(p.edited||0))continue;
+    const have=local[id];
+    if(!have||(p.edited||0)>(have.edited||0)){local[id]=p;n++;}
+  }
+  for(const id of Object.keys(local))if(del[id]&&del[id]>=(local[id].edited||0)){delete local[id];n++;}
+  const tombChanged=JSON.stringify(del)!==JSON.stringify(tomb);
+  tomb=del;if(tombChanged)saveTomb();
+  if(lib.name&&typeof lib.name==='string'&&(+lib.nameAt||0)>nameAt())setName(lib.name,+lib.nameAt,true);
+  if(mergeProjects(lib.projects)){lsSet(PROJ_KEY,JSON.stringify(projects));n++;}
+  adoptPrefs(lib.appearance);
+  if(n){try{saveLocal();}catch(e){}fromLocal();safeRender();}
+  return n;
+}
+const addScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);});
+async function useFirebase(){
+  mode='firebase';setState('Connecting…');saveState();
+  try{for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'])await addScript(FB+f);}
+  catch(e){setState('Could not load Firebase. Check your internet connection and reload.','warn');render();return;}
+  try{firebase.initializeApp(CFG);}catch(e){setState('Firebase settings were not accepted. Check them in Instructions › Connect to Firebase.','warn');render();return;}
+  const fs=firebase.firestore();
+  fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});   // offline copy; fine if unsupported
+  auth=firebase.auth();
+  auth.onAuthStateChanged(u=>{
+    if(unsub){unsub();unsub=null;}
+    $('#signOutBtn').hidden=!u;
+    if(!u){col=null;papers=[];connected=false;setState('Signed out','warn');render();return;}
+    col=fs.collection('users').doc(u.uid).collection('papers');
+    setState('Loading your library…');
+    unsub=col.onSnapshot(snap=>{
+      // the project list is kept as one extra document, "_projects", next to the papers
+      const ap=snap.docs.find(x=>x.id==='_appearance');if(ap)adoptPrefs(ap.data());
+      const pj=snap.docs.find(x=>x.id==='_projects');projects=pj&&Array.isArray(pj.data().list)?pj.data().list:[];
+      papers=snap.docs.filter(x=>!x.id.startsWith('_')).map(x=>({...x.data(),id:x.id}));
+      if(!snap.metadata.fromCache){connected=true;setState(`Synced · ${u.email||'signed in'}`,'ok');}
+      render();
+    },err=>{
+      setState(err.code==='permission-denied'?`${u.email||'This account'} is not allowed in this library. Sign out and use your own Google account.`:'Could not load your library: '+(err.code||'error'),'warn');
+    });
+  });
+}
+async function signIn(){
+  if(location.protocol==='file:'){toast('Google sign-in only works on a website. See Instructions › Connect to Firebase, step 6.');return;}
+  try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());}
+  catch(e){if(e.code!=='auth/popup-closed-by-user')toast(e.code==='auth/unauthorized-domain'?'This web address is not in Firebase\'s authorized domains (Instructions › Connect to Firebase, step 7).':'Sign-in failed: '+(e.code||'error'));}
+}
+$('#signOutBtn').addEventListener('click',()=>auth&&auth.signOut());
+
+// ---------- saving to a folder (Chrome, Edge) ----------
+// The folder holds the app, reading-room-data.js with the papers, and pdfs/. Every change is written a moment later.
+const canFolder=typeof window.showDirectoryPicker==='function';
+let dir=null,folderState='none',folderErr='',folderT=null,folderChain=Promise.resolve();
+const DATA_FILE='reading-room-data.js';
+const fileBase=()=>libName().replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'').replace(/\s+/g,' ').trim().slice(0,60)||'Reading Room';
+async function writeFile(d,name,blob){const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();}
+function parseDataJs(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');return a>=0&&b>a?readJSON(t.slice(a,b+1)):null;}
+async function readFolderLib(){
+  try{const f=await (await dir.getFileHandle(DATA_FILE)).getFile();return parseDataJs(await f.text());}
+  catch(e){if(e&&e.name==='NotFoundError')return null;throw e;}
+}
+function folderQueue(){
+  if(!dir||folderState!=='ok')return;
+  clearTimeout(folderT);folderT=setTimeout(()=>{folderT=null;folderSync(false);},1200);
+}
+function folderSync(full){folderChain=folderChain.then(()=>writeFolder(full),()=>writeFolder(full));return folderChain;}
+async function writeFolder(full){
+  if(!dir||mode!=='local')return;
+  try{
+    // 1. take in anything another computer saved to this folder
+    mergeIn(await readFolderLib());
+    // 2. PDFs: write the ones not there yet; remove ones whose paper was deleted
+    const pd=await dir.getDirectoryHandle('pdfs',{create:true});
+    const have=new Set();for await(const name of pd.keys())have.add(name);
+    const pdfMap={};
+    for(const p of papers){
+      if(!p.pdf)continue;
+      const fn=p.id+'.pdf';
+      if(!have.has(fn)){const r=await PDFS.get(p.id).catch(()=>null);if(r&&r.blob){await writeFile(pd,fn,r.blob);have.add(fn);}}
+      if(have.has(fn))pdfMap[p.id]='pdfs/'+fn;
+    }
+    for(const fn of have){const id=fn.replace(/\.pdf$/i,'');if(tomb[id]&&!local[id])await pd.removeEntry(fn).catch(()=>{});}
+    // 3. the papers
+    const lib=libObj();lib.pdfs=pdfMap;
+    const html=fileBase()+'.html';
+    await writeFile(dir,DATA_FILE,new Blob([`// Reading Room library data, saved ${new Date().toLocaleString()}.\n// Open "${html}" in this folder to use your library.\nwindow.READING_ROOM_DATA = ${JSON.stringify(lib)};\n`],{type:'text/javascript'}));
+    // 4. the app itself, on connecting and whenever the library is renamed
+    const old=lsGet('reading-room-folder-html');
+    if(full||old!==html){
+      await writeFile(dir,html,new Blob([APP_SRC],{type:'text/html'}));
+      if(old&&old!==html)await dir.removeEntry(old).catch(()=>{});
+      lsSet('reading-room-folder-html',html);
+    }
+    folderState='ok';folderErr='';markSynced('folder');
+  }catch(e){
+    console.error('Folder save failed',e);
+    if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))folderState='needs-permission';
+    else{folderState='error';folderErr=e&&e.name==='NotFoundError'?'the folder was moved or deleted':(e&&(e.message||e.name))||String(e);}
+    saveState();
+  }
+}
+const META=(m,fn)=>PDFS.run(m,fn,'meta');
+async function folderStart(){
+  if(!canFolder||mode!=='local')return;
+  let h=null;try{h=await META('readonly',s=>s.get('folder'));}catch(e){}
+  if(!h)return;
+  dir=h;let perm='prompt';
+  try{perm=await h.queryPermission({mode:'readwrite'});}catch(e){}
+  if(perm==='granted')await folderSync(true);else{folderState='needs-permission';saveState();}
+}
+async function chooseFolder(){
+  let h;
+  try{h=await window.showDirectoryPicker({id:'reading-room',mode:'readwrite',startIn:'documents'});}
+  catch(e){if(e&&e.name!=='AbortError')toast('That folder could not be used ('+(e.message||e.name)+'). Try a folder in Documents or OneDrive.');return;}
+  dir=h;folderState='ok';
+  try{await META('readwrite',s=>s.put(h,'folder'));}catch(e){}
+  await folderSync(true);
+  if(folderState==='ok')toast(`Saving to “${h.name||'that folder'}” automatically`);
+}
+async function reconnectFolder(){
+  try{if(await dir.requestPermission({mode:'readwrite'})==='granted'){folderState='ok';await folderSync(true);if(folderState==='ok')toast('Folder reconnected');}}
+  catch(e){toast('The folder could not be reconnected. Choose it again.');}
+}
+async function stopFolder(){
+  dir=null;folderState='none';clearTimeout(folderT);folderT=null;
+  try{await META('readwrite',s=>s.delete('folder'));}catch(e){}
+  saveState();toast('Stopped auto-saving. The folder and its files are still there.');
+}
+
+// ---------- saving as one file (any browser) ----------
+const blobB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(b);});
+const forScript=s=>s.replace(/</g,'\\u003c');
+async function buildLibraryFile(withPdfs){
+  const lib=libObj();let pd={};
+  if(withPdfs)for(const p of papers){
+    if(!p.pdf)continue;
+    const r=await PDFS.get(p.id).catch(()=>null);
+    if(r&&r.blob)pd[p.id]={name:r.name||p.pdf.name,size:r.size||r.blob.size,b64:await blobB64(r.blob)};
+  }
+  return APP_SRC
+    .replace('<script type="application/json" id="rr-data"><\/script>',()=>`<script type="application/json" id="rr-data">${forScript(JSON.stringify(lib))}<\/script>`)
+    .replace('<script type="application/json" id="rr-pdfs"><\/script>',()=>`<script type="application/json" id="rr-pdfs">${withPdfs?forScript(JSON.stringify(pd)):''}<\/script>`);
+}
+function download(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+$('#fileBtn').addEventListener('click',async()=>{
+  const b=$('#fileBtn');b.disabled=true;b.textContent='Preparing…';
+  try{
+    const html=await buildLibraryFile($('#incPdf').checked&&!$('#incPdf').disabled);
+    download(new Blob([html],{type:'text/html'}),fileBase()+'.html');
+    if(mode==='local')markSynced('file');
+    toast(`Downloaded “${fileBase()}.html” (${mb(html.length)}). Move it to where you keep your library.`);
+  }catch(e){console.error(e);toast('The library file could not be made ('+(e&&e.name||'error')+').');}
+  finally{b.disabled=false;b.textContent='Download library file';}
+});
+// PDFs carried inside a library file go into this browser, so Open PDF works
+async function importPdfs(map,only){
+  for(const [id,v] of Object.entries(map||{})){
+    if(!v||!v.b64||(only&&!only.has(id)))continue;
+    try{
+      if((await PDFS.get(id))?.blob)continue;
+      const blob=await (await fetch('data:application/pdf;base64,'+v.b64)).blob();
+      await PDFS.put(id,new File([blob],v.name||'paper.pdf',{type:'application/pdf'}));
+    }catch(e){console.error('Could not keep a PDF from the file',e);}
+  }
+}
+
+// ---------- save state: header note, Save button dot, Save menu ----------
+const when=t=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{day:'numeric',month:'short'});};
+function saveState(){
+  const btn=$('#saveMenuBtn');
+  if(mode!=='local'){btn.classList.remove('dirty');renderSavePop();return;}
+  const d=dirty();
+  btn.classList.toggle('dirty',d||folderState==='needs-permission'||folderState==='error');
+  let t,k='';
+  if(dir&&folderState==='ok'){t=d||folderT?'Saving to your folder…':`Auto-saving to “${dir.name||'your folder'}”`;k='ok';}
+  else if(dir&&folderState==='needs-permission'){t='Click Save to reconnect your folder';k='warn';}
+  else if(folderState==='error'){t='Could not save to your folder';k='warn';}
+  else if(!papers.length&&!syncedAt)t='Kept in this browser';
+  else if(d){t='Not saved to a file yet';k='warn';}
+  else{t=`Saved to your ${syncedHow==='folder'?'folder':'library file'} · ${when(syncedAt)}`;k='ok';}
+  setState(t,k);renderSavePop();
+}
+function renderSavePop(){
+  const loc=mode==='local',d=dirty(),st=$('#saveStat');
+  $('#folderBox').hidden=!loc;$('#fileBox').hidden=!loc&&mode!=='firebase';
+  if(!loc){st.textContent=mode==='firebase'?'Your library saves to Firebase by itself. You can still download a backup or a library file.':'Opening your library…';st.dataset.kind='';}
+  else if(folderState==='error'){st.textContent='Could not save to your folder ('+folderErr+'). Choose the folder again, or save as one file.';st.dataset.kind='warn';}
+  else if(d||folderState==='needs-permission'){st.textContent='You have changes that are not in your folder or library file yet.';st.dataset.kind='warn';}
+  else if(syncedAt){st.textContent=`Everything is saved (to your ${syncedHow==='folder'?'folder':'library file'}, ${when(syncedAt)}).`;st.dataset.kind='';}
+  else{st.textContent='Your papers are kept in this browser. Save them to a folder or a file so you have your own copy.';st.dataset.kind='';}
+  const ft=$('#folderText'),fb=$('#folderBtn'),fs=$('#folderStop');
+  if(!canFolder){ft.textContent=location.protocol==='file:'&&/Chrome|Edg\//.test(navigator.userAgent)?'This browser blocks folder saving for files opened from your computer. Save as one file below instead.':'This browser cannot save to a folder by itself. Use Chrome or Edge for that, or save as one file below.';fb.hidden=true;fs.hidden=true;}
+  else{
+    fb.hidden=false;fs.hidden=!dir;
+    if(dir&&folderState==='ok'){ft.textContent=`Saving automatically to the folder “${dir.name||'you chose'}”, PDFs included.`;fb.textContent='Change folder';}
+    else if(dir&&folderState==='needs-permission'){ft.textContent=`The browser needs your OK to keep saving to “${dir.name||'your folder'}”.`;fb.textContent='Reconnect folder';}
+    else{ft.textContent='Pick a folder once, for example one in OneDrive. Every change is then saved there, PDFs included.';fb.textContent='Choose a folder';}
+  }
+  const tot=papers.reduce((s,p)=>s+(p.pdf&&+p.pdf.size||0),0),ip=$('#incPdf');
+  ip.disabled=!tot;$('#pdfSize').textContent=tot?`(${mb(tot)})`:'(none attached)';
+}
+$('#folderBtn').addEventListener('click',()=>dir&&folderState==='needs-permission'?reconnectFolder():chooseFolder());
+$('#folderStop').addEventListener('click',stopFolder);
+// Ask before the tab closes while something is not saved yet. Browsers show their own wording for this.
+window.addEventListener('beforeunload',e=>{
+  let newPaper=false;
+  if(cur&&cur.isNew){const o=collect();newPaper=!!(o.title||o.doi||o.pmid||o.notes.trim());}
+  if(newPaper||dirty()||folderT){e.preventDefault();e.returnValue='';}
+});
+
+// ---------- backups: .json export, and opening a backup, library file or folder data file ----------
+function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+$('#exportBtn').addEventListener('click',()=>{
+  if(!papers.length){toast('Nothing to back up yet');return;}
+  download(new Blob([JSON.stringify({app:'reading-room',version:2,exported:today(),name:libName(),appearance:P,projects,papers},null,2)],{type:'application/json'}),`${fileBase()} backup ${today()}.json`);
+  toast(`Backed up ${papers.length} papers (PDFs are not in .json backups)`);
+});
+$('#importFile').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  let list=null,pdfs=null,projList=null;
+  try{
+    const txt=await file.text();
+    let lib=null;
+    if(/^\s*</.test(txt)){
+      const doc=new DOMParser().parseFromString(txt,'text/html');
+      lib=readJSON(doc.getElementById('rr-data')?.textContent);pdfs=readJSON(doc.getElementById('rr-pdfs')?.textContent);
+      if(!lib){toast('That page has no saved papers in it. Use a library file you downloaded with Save.');return;}
+    }else if(/^\s*(\/\/|window\.)/.test(txt))lib=parseDataJs(txt);
+    else{const j=JSON.parse(txt);if(Array.isArray(j))list=j;else if(Array.isArray(j?.papers)){list=j.papers;projList=j.projects;}else lib=j;}
+    if(lib){list=Object.entries(lib.papers||{}).map(([id,b])=>({...b,id}));projList=lib.projects;}
+    if(!Array.isArray(list))throw 0;
+  }catch(err){toast('That file is not a Reading Room backup or library file');return;}
+  if(mode==='firebase'&&!col){toast('Sign in first, then open the file');return;}
+  if(mergeProjects(projList)){try{await saveProjects();}catch(e){}renderTabs();}
+  let added=0,updated=0,skipped=0,dups=0;const got=new Set();
+  for(const p of list){
+    if(!p||typeof p!=='object'||typeof p.title!=='string'){skipped++;continue;}
+    const {id,...body}=p;const pid=/^[\w-]{1,80}$/.test(String(id||''))?String(id):newId();
+    const have=papers.find(x=>x.id===pid);
+    if(have&&(have.edited||0)>=(body.edited||0)){skipped++;continue;}
+    if(!have&&findDup(body,pid)){dups++;continue;}   // same paper already here under another id
+    try{await put(pid,body);have?updated++:added++;got.add(pid);}catch(err){skipped++;}
+  }
+  if(pdfs)await importPdfs(pdfs,got);
+  toast(`Done: ${added} added, ${updated} updated, ${dups} duplicates and ${skipped} unchanged skipped`);
+});
+
+// ---------- library name (click the title to rename) ----------
+const NAME_KEY='reading-room-name';
+let nameRec={name:'Reading Room',at:0};
+try{const s=JSON.parse(lsGet(NAME_KEY)||'null');if(s&&typeof s.name==='string'&&s.name.trim())nameRec={name:s.name.trim().slice(0,60),at:+s.at||0};}catch(e){}
+function libName(){return nameRec.name;}
+function nameAt(){return nameRec.at;}
+function setName(n,at,quiet){
+  n=String(n||'').replace(/\s+/g,' ').trim().slice(0,60);if(!n||n===nameRec.name)return;
+  nameRec={name:n,at:at||Date.now()};lsSet(NAME_KEY,JSON.stringify(nameRec));applyName();
+  if(!quiet&&mode==='local')markChanged();
+}
+function applyName(){$('#nameBtn').textContent=libName();document.title=libName();}
+$('#nameBtn').addEventListener('click',()=>{const i=$('#nameIn');i.value=libName();$('#nameBtn').hidden=true;i.hidden=false;i.focus();i.select();});
+function endRename(keep){
+  const i=$('#nameIn');if(i.hidden)return;
+  if(keep)setName(i.value);
+  i.hidden=true;$('#nameBtn').hidden=false;$('#nameBtn').focus({preventScroll:true});
+}
+$('#nameIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();endRename(true);}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endRename(false);}});
+$('#nameIn').addEventListener('blur',()=>endRename(true));
+applyName();
+
+// ---------- pages: Library and project tabs, and Instructions (button at the top) ----------
+let onHelp=false;
+function showTab(t){
+  onHelp=t==='help';$('#libView').hidden=onHelp;$('#helpView').hidden=!onHelp;
+  $('#helpBtn').setAttribute('aria-pressed',String(onHelp));
+  if(onHelp)window.scrollTo(0,0);
+  renderTabs();
+}
+$('#helpBtn').addEventListener('click',()=>showTab(onHelp?'library':'help'));
+$('#helpBack').addEventListener('click',()=>showTab('library'));
+const inProj=(p,id)=>(p.projects||[]).includes(id);
+function renderTabs(){
+  const live=liveProjects();
+  if(F.project&&!projById(F.project))F.project='';   // the open project was deleted (here or on another computer)
+  $('#tabLibN').textContent=papers.length||'';
+  $('#projTabs').innerHTML=live.map(j=>`<button type="button" data-proj="${esc(j.id)}">${esc(j.name)} <span class="tn">${papers.filter(p=>inProj(p,j.id)).length}</span></button>`).join('');
+  for(const b of document.querySelectorAll('#tabs [data-proj]')){if(!onHelp&&b.dataset.proj===F.project)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
+  const j=projById(F.project);
+  $('#projBar').hidden=!j;if(j&&$('#projNameIn').hidden)$('#projName').textContent=j.name;
+  $('#selProj').innerHTML=`<option value="">${live.length?'Add to project…':'No projects yet'}</option>`+live.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+  $('#selProj').hidden=!live.length;
+  if(cur)renderProjPick();
+}
+function openProject(id){F.project=id||'';showTab('library');render();}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-proj]');if(b)openProject(b.dataset.proj);});
+// new project: type a name in the tab bar
+$('#newProjBtn').addEventListener('click',()=>{const i=$('#newProjIn');$('#newProjBtn').hidden=true;i.hidden=false;i.value='';i.focus();});
+async function endNewProject(keep){
+  const i=$('#newProjIn');if(i.hidden)return;
+  const name=i.value.replace(/\s+/g,' ').trim().slice(0,60);
+  i.hidden=true;$('#newProjBtn').hidden=false;
+  if(!keep||!name)return;
+  if(liveProjects().some(j=>norm(j.name)===norm(name))){toast(`There is already a project called “${name}”`);return;}
+  const now=Date.now(),j={id:'j'+now.toString(36)+Math.random().toString(36).slice(2,6),name,added:now,edited:now};
+  projects.push(j);
+  try{await saveProjects();}catch(e){projects=projects.filter(x=>x!==j);toast(saveErr(e));return;}
+  openProject(j.id);toast(`Made “${name}”. Drag cards from Library onto its tab, or tick it when adding a paper.`);
+}
+$('#newProjIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();endNewProject(true);}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endNewProject(false);}});
+$('#newProjIn').addEventListener('blur',()=>endNewProject(true));
+async function editProject(id,change){
+  const i=projects.findIndex(x=>x.id===id);if(i<0)return false;
+  const before=projects[i];projects[i]={...before,...change,edited:Date.now()};
+  try{await saveProjects();}catch(e){projects[i]=before;toast(saveErr(e));return false;}
+  renderTabs();render();return true;
+}
+// rename and delete, from the bar above the open project
+$('#projRename').addEventListener('click',()=>{const j=projById(F.project);if(!j)return;const i=$('#projNameIn');i.value=j.name;$('#projName').hidden=true;i.hidden=false;i.focus();i.select();});
+function endRenameProject(keep){
+  const i=$('#projNameIn');if(i.hidden)return;
+  const name=i.value.replace(/\s+/g,' ').trim().slice(0,60),j=projById(F.project);
+  i.hidden=true;$('#projName').hidden=false;
+  if(keep&&name&&j&&name!==j.name){
+    if(liveProjects().some(x=>x.id!==j.id&&norm(x.name)===norm(name))){toast(`There is already a project called “${name}”`);return;}
+    editProject(j.id,{name});
+  }else renderTabs();
+}
+$('#projNameIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();endRenameProject(true);}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endRenameProject(false);}});
+$('#projNameIn').addEventListener('blur',()=>endRenameProject(true));
+let projDelArmed=false,projDelT;
+function disarmProjDel(){projDelArmed=false;$('#projDel').textContent='Delete project';$('#projDel').classList.remove('armed');}
+$('#projDel').addEventListener('click',async()=>{
+  const j=projById(F.project);if(!j)return;
+  if(!projDelArmed){projDelArmed=true;$('#projDel').textContent='Confirm: delete project (papers stay in Library)';$('#projDel').classList.add('armed');clearTimeout(projDelT);projDelT=setTimeout(disarmProjDel,5000);return;}
+  disarmProjDel();
+  if(await editProject(j.id,{deleted:true})){openProject('');toast(`Deleted the project “${j.name}”. Its papers are still in Library.`,()=>editProject(j.id,{deleted:false}).then(ok=>ok&&openProject(j.id)));}
+});
+// add papers to a project, or take one out (the paper stays in Library)
+async function setProjects(id,list){
+  const p=papers.find(x=>x.id===id);if(!p)return false;
+  const {id:_,...body}=p;
+  await put(id,{...body,projects:list,edited:Date.now()});return true;
+}
+async function addToProject(ids,pid){
+  const j=projById(pid);if(!j)return;
+  const todo=ids.filter(id=>{const p=papers.find(x=>x.id===id);return p&&!inProj(p,pid);});
+  if(!todo.length){toast(ids.length===1?`Already in “${j.name}”`:`Those are already in “${j.name}”`);return;}
+  let n=0;
+  for(const id of todo){try{const p=papers.find(x=>x.id===id);if(await setProjects(id,[...(p.projects||[]),pid]))n++;}catch(e){toast(saveErr(e));break;}}
+  if(cur&&todo.includes(cur.id)&&!projCur.includes(pid)){projCur.push(pid);lastSaved=JSON.stringify(collect());renderProjPick();}
+  if(n)toast(`Added ${n===1?'1 paper':n+' papers'} to “${j.name}”`,async()=>{for(const id of todo){const p=papers.find(x=>x.id===id);if(p)await setProjects(id,(p.projects||[]).filter(x=>x!==pid)).catch(()=>{});}});
+}
+async function removeFromProject(id,pid){
+  const p=papers.find(x=>x.id===id),j=projById(pid);if(!p||!j)return;
+  try{await setProjects(id,(p.projects||[]).filter(x=>x!==pid));}catch(e){toast(saveErr(e));return;}
+  toast(`Removed from “${j.name}” (still in Library)`,()=>{const q=papers.find(x=>x.id===id);if(q)setProjects(id,[...(q.projects||[]),pid]);});
+}
+$('#selProj').addEventListener('change',e=>{const pid=e.target.value;e.target.value='';if(pid)addToProject(selectedPapers().map(p=>p.id),pid);});
+// drag a card or list row onto a project tab
+let dragIds=null;
+$('#cards').addEventListener('dragstart',e=>{
+  const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;
+  const id=c.dataset.drag;dragIds=selecting&&sel.has(id)?[...sel]:[id];
+  e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('text/plain',papers.find(p=>p.id===id)?.title||id);
+  document.body.classList.add('dragging');
+});
+$('#cards').addEventListener('dragend',()=>{dragIds=null;document.body.classList.remove('dragging');for(const t of document.querySelectorAll('#tabs .over'))t.classList.remove('over');});
+$('#tabs').addEventListener('dragover',e=>{
+  const t=e.target.closest('[data-proj]');if(!dragIds||!t||!t.dataset.proj)return;
+  e.preventDefault();e.dataTransfer.dropEffect='copy';
+  for(const x of document.querySelectorAll('#tabs .over'))if(x!==t)x.classList.remove('over');t.classList.add('over');
+});
+$('#tabs').addEventListener('dragleave',e=>{const t=e.target.closest('[data-proj]');if(t&&!t.contains(e.relatedTarget))t.classList.remove('over');});
+$('#tabs').addEventListener('drop',e=>{
+  const t=e.target.closest('[data-proj]');if(!dragIds||!t||!t.dataset.proj)return;
+  e.preventDefault();const ids=dragIds;t.classList.remove('over');document.body.classList.remove('dragging');dragIds=null;
+  addToProject(ids,t.dataset.proj);
+});
+// project picker in the paper form
+let projCur=[];
+function renderProjPick(){
+  const live=liveProjects();$('#projField').hidden=!live.length;
+  $('#projPick').innerHTML=live.map(j=>`<button type="button" data-pp="${esc(j.id)}" aria-pressed="${projCur.includes(j.id)}">${esc(j.name)}</button>`).join('');
+}
+$('#projPick').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pp]');if(!b)return;const id=b.dataset.pp;
+  projCur=projCur.includes(id)?projCur.filter(x=>x!==id):[...projCur,id];
+  renderProjPick();queueSave();
+});
+document.addEventListener('click',e=>{
+  const h=e.target.closest('[data-help]');if(!h)return;
+  togglePop('savePop',false);showTab('help');
+  const t=document.getElementById(h.dataset.help);if(t)t.scrollIntoView({block:'start'});
+});
+
+// ---------- Firebase settings pasted in the Instructions tab ----------
+function parseFbConfig(t){const o={};String(t||'').replace(/["']?(\w+)["']?\s*:\s*["'`]([^"'`]*)["'`]/g,(m,k,v)=>{o[k]=v;return m;});return o;}
+function fbMsg(t,err){const m=$('#fbMsg');m.textContent=t;m.classList.toggle('err',!!err);}
+(function(){
+  const s=storedFb();
+  if(window.PAPER_LIBRARY_FIREBASE)fbMsg(`Connected to Firebase project “${window.PAPER_LIBRARY_FIREBASE.projectId||'?'}” through config.js.`);
+  else if(s){fbMsg(`Connected to Firebase project “${s.projectId}”.`);$('#fbDisconnect').hidden=false;$('#fbConnect').textContent='Connect a different project';}
+})();
+$('#fbConnect').addEventListener('click',()=>{
+  const c=parseFbConfig($('#fbConfig').value);
+  const missing=['apiKey','authDomain','projectId','appId'].filter(k=>!c[k]);
+  if(missing.length){fbMsg(`That doesn't look like the whole firebaseConfig block (missing ${missing.join(', ')}). Copy everything from "const firebaseConfig = {" to "};".`,true);return;}
+  if(location.protocol==='file:'){fbMsg('Google sign-in only works on a website, not on a file opened from your computer. Open your GitHub Pages site (step 6) and connect there.',true);return;}
+  lsSet(FB_KEY,JSON.stringify(c));
+  if(storedFb()?.projectId!==c.projectId){fbMsg('This browser would not keep the settings. Check that it is not a private window.',true);return;}
+  fbMsg('Connected. Reloading…');setTimeout(()=>location.reload(),400);
+});
+$('#fbDisconnect').addEventListener('click',()=>{try{localStorage.removeItem(FB_KEY);}catch(e){}fbMsg('Disconnected. Reloading…');setTimeout(()=>location.reload(),400);});
+$('#copyRules').addEventListener('click',()=>copy($('#fbRules').textContent,'Rules'));
+
+// ---------- appearance: theme color, fonts, light/dark, cards or list (saved on this device) ----------
+const PREF_KEY='paper-library-prefs';
+const DEFAULT_PREFS={accent:'#bfe3f2',fh:'Spectral',ft:'IBM Plex Sans',theme:'light',view:'cards'};
+const SWATCHES=[['Baby pink','#f8c8d4'],['Lavender','#d9c8f5'],['Periwinkle','#c5d3f7'],['Sky','#bfe3f2'],['Mint','#c4ecd8'],['Sage','#cfdcc0'],
+  ['Butter','#f7e6a6'],['Peach','#fbd3b8'],['Coral','#f4a99b'],['Rose','#e8879f'],['VT maroon','#861f41'],['VT orange','#e5751f']];
+// q = Google Fonts query (only weights each font has); stack = CSS font list with fallbacks
+const FONTS={
+  Spectral:{q:'Spectral:wght@500;600',stack:"'Spectral',Georgia,serif"},
+  Lora:{q:'Lora:wght@500;600',stack:"'Lora',Georgia,serif"},
+  Merriweather:{q:'Merriweather:wght@400;700',stack:"'Merriweather',Georgia,serif"},
+  'Playfair Display':{q:'Playfair+Display:wght@500;600',stack:"'Playfair Display',Georgia,serif"},
+  'Source Serif 4':{q:'Source+Serif+4:wght@400;500;600',stack:"'Source Serif 4',Georgia,serif"},
+  'DM Serif Display':{q:'DM+Serif+Display',stack:"'DM Serif Display',Georgia,serif"},
+  Inter:{q:'Inter:wght@400;500;600',stack:"'Inter',system-ui,sans-serif"},
+  'Atkinson Hyperlegible':{q:'Atkinson+Hyperlegible:wght@400;700',stack:"'Atkinson Hyperlegible',system-ui,sans-serif"},
+  Nunito:{q:'Nunito:wght@400;500;600',stack:"'Nunito',system-ui,sans-serif"},
+  'Work Sans':{q:'Work+Sans:wght@400;500;600',stack:"'Work Sans',system-ui,sans-serif"},
+  'IBM Plex Sans':{q:'IBM+Plex+Sans:wght@400;500;600',stack:"'IBM Plex Sans',system-ui,sans-serif"},
+  'Space Grotesk':{q:'Space+Grotesk:wght@400;500;600',stack:"'Space Grotesk',system-ui,sans-serif"},
+  'System default':{q:'',stack:'system-ui,-apple-system,"Segoe UI",sans-serif'}
+};
+// P.at = when the appearance was last changed; the newest choice wins when a library file, folder or Firebase brings another
+function cleanPrefs(s){
+  const o={...DEFAULT_PREFS,at:0};if(!s||typeof s!=='object')return o;
+  if(/^#[0-9a-f]{6}$/i.test(s.accent))o.accent=s.accent.toLowerCase();
+  if(FONTS[s.fh])o.fh=s.fh;if(FONTS[s.ft])o.ft=s.ft;
+  if(['light','dark','system'].includes(s.theme))o.theme=s.theme;
+  if(['cards','list'].includes(s.view))o.view=s.view;
+  o.at=+s.at||0;return o;
+}
+let P=cleanPrefs(null);
+try{P=cleanPrefs(JSON.parse(localStorage.getItem(PREF_KEY)||'null'));}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem(PREF_KEY,JSON.stringify(P));}catch(e){}};
+// a change here is saved with the library (folder, file, backup, Firebase)
+function prefsChanged(){
+  P.at=Date.now();savePrefs();
+  if(mode==='local')markChanged();
+  else if(mode==='firebase'&&col)col.doc('_appearance').set({kind:'appearance',...P}).catch(e=>console.error('Appearance not saved to Firebase',e));
+}
+// take the appearance carried by a library, if it is newer than this browser's
+function adoptPrefs(s){
+  if(!s||typeof s!=='object'||(+s.at||0)<=(P.at||0))return false;
+  const was=P.view;P=cleanPrefs(s);savePrefs();applyPrefs();if(P.view!==was)render();return true;
+}
+// colour maths: derive every accent shade from the one chosen colour, keeping text readable
+const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const rgb2hex=c=>'#'+c.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+const mixc=(a,b,t)=>{const A=hex2rgb(a),B=hex2rgb(b);return rgb2hex(A.map((v,i)=>v+(B[i]-v)*t));};
+const lum=h=>{const [r,g,b]=hex2rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
+const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+function readable(c,toward,bg){let t=0,out=c;while(contrast(out,bg)<4.6&&t<1){t+=.05;out=mixc(c,toward,t);}return out;}
+const loaded=new Set(['Spectral','IBM Plex Sans']);
+function loadFont(name){
+  const f=FONTS[name];if(!f||!f.q||loaded.has(name))return;loaded.add(name);
+  const l=document.createElement('link');l.rel='stylesheet';l.href=`https://fonts.googleapis.com/css2?family=${f.q}&display=swap`;document.head.appendChild(l);
+}
+function applyPrefs(){
+  const r=document.documentElement.style,a=P.accent.toLowerCase();
+  const on=contrast(a,'#1f171c')>=contrast(a,'#ffffff')?'#1f171c':'#ffffff';
+  r.setProperty('--pink',a);r.setProperty('--on',on);
+  r.setProperty('--hover',mixc(a,on==='#ffffff'?'#ffffff':'#000000',.08));
+  r.setProperty('--pinkline',`light-dark(${mixc(a,'#000000',.1)},${lum(a)>.2?mixc(a,'#000000',.15):mixc(a,'#ffffff',.35)})`);
+  r.setProperty('--rose',`light-dark(${readable(a,'#000000','#ffffff')},${readable(a,'#ffffff','#14171b')})`);
+  r.setProperty('--soft',`light-dark(${mixc(a,'#ffffff',.8)},${mixc(a,'#14171b',.82)})`);
+  loadFont(P.fh);loadFont(P.ft);
+  r.setProperty('--fh',FONTS[P.fh].stack);r.setProperty('--ft',FONTS[P.ft].stack);
+  document.documentElement.dataset.theme=['light','dark','system'].includes(P.theme)?P.theme:'light';
+  for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===P.view));
+  for(const b of document.querySelectorAll('[data-theme-pick]'))b.setAttribute('aria-pressed',String(b.dataset.themePick===P.theme));
+  for(const b of document.querySelectorAll('#swatches button'))b.setAttribute('aria-pressed',String(b.dataset.color===a));
+  $('#accentPick').value=a;$('#fontHead').value=P.fh;$('#fontText').value=P.ft;
+}
+$('#swatches').innerHTML=SWATCHES.map(([n,c])=>`<button type="button" data-color="${c}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('');
+const fontOpts=names=>names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+$('#fontHead').innerHTML=fontOpts(['Spectral','Lora','Merriweather','Playfair Display','Source Serif 4','DM Serif Display','Inter','Nunito','Space Grotesk','System default']);
+$('#fontText').innerHTML=fontOpts(['Inter','Atkinson Hyperlegible','Nunito','Work Sans','IBM Plex Sans','Source Serif 4','Lora','System default']);
+const setPref=(k,v)=>{P[k]=v;prefsChanged();applyPrefs();if(k==='view')render();};
+$('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(b)setPref('accent',b.dataset.color);});
+$('#accentPick').addEventListener('input',e=>setPref('accent',e.target.value));
+$('#themeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-theme-pick]');if(b)setPref('theme',b.dataset.themePick);});
+$('#fontHead').addEventListener('change',e=>setPref('fh',e.target.value));
+$('#fontText').addEventListener('change',e=>setPref('ft',e.target.value));
+$('#appearReset').addEventListener('click',()=>{const v=P.view;P={...DEFAULT_PREFS,view:v};prefsChanged();applyPrefs();});
+document.querySelector('.viewseg').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)setPref('view',b.dataset.view);});
+// Pop-up menus (Appearance, Save): one open at a time; click outside or press Escape to close
+const POPS={appear:['appearBtn','appearClose'],savePop:['saveMenuBtn','saveClose']};
+function togglePop(id,open){
+  const pop=document.getElementById(id),[btnId,closeId]=POPS[id];
+  open=open??pop.hidden;if(open===!pop.hidden)return;
+  if(open)for(const o in POPS)if(o!==id)togglePop(o,false);
+  pop.hidden=!open;document.getElementById(btnId).setAttribute('aria-expanded',String(open));
+  if(open){if(id==='savePop')renderSavePop();document.getElementById(closeId).focus();}else document.getElementById(btnId).focus({preventScroll:true});
+}
+const toggleAppear=open=>togglePop('appear',open);
+for(const [id,[b,c]] of Object.entries(POPS)){
+  document.getElementById(b).addEventListener('click',()=>togglePop(id));
+  document.getElementById(c).addEventListener('click',()=>togglePop(id,false));
+}
+document.addEventListener('pointerdown',e=>{for(const id in POPS)if(!document.getElementById(id).hidden&&!e.target.closest('#'+id+',#'+POPS[id][0]))togglePop(id,false);});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;for(const id in POPS)if(!document.getElementById(id).hidden){e.stopImmediatePropagation();togglePop(id,false);}},true);
+applyPrefs();
+
+// ---------- search and filters ----------
+function terms(q){const out=[];String(q).replace(/"([^"]+)"|(\S+)/g,(m,a,b)=>{out.push(norm(a||b));return m;});return out.filter(Boolean);}
+function lastName(x){x=String(x||'').trim();if(x.includes(','))return x.split(',')[0].trim();const t=x.split(/\s+/);return t.length>1&&/^[A-Z]{1,3}$/.test(t[t.length-1])?t.slice(0,-1).join(' '):t[t.length-1]||'';}
+function hay(p,scope){
+  const a=(p.authors||[]).join(' ; ');
+  if(scope==='notes')return p.notes||'';
+  if(scope==='authors')return a;
+  if(scope==='title')return (p.title||'')+' '+(p.abstract||'');
+  return [p.title,a,p.journal,p.year,p.doi,p.pmid,p.abstract,(p.tags||[]).join(' '),p.notes].join(' \n ');
+}
+function hl(text,ts){
+  const s=String(text??'');if(!ts.length)return esc(s);
+  const re=new RegExp('('+ts.map(reEsc).join('|')+')','gi');
+  return s.split(re).map((part,i)=>i%2?'<mark>'+esc(part)+'</mark>':esc(part)).join('');
+}
+function visible(){
+  const ts=terms(F.q),au=norm(F.author.trim());
+  const list=scoped().filter(p=>{
+    if(F.status!=='all'&&(p.status||'to-read')!==F.status)return false;
+    for(const t of F.tags)if(!(p.tags||[]).some(x=>norm(x)===norm(t)))return false;
+    if(au&&!(p.authors||[]).some(a=>norm(a).includes(au)))return false;
+    if(ts.length){const h=norm(hay(p,F.scope));if(!ts.every(t=>h.includes(t)))return false;}
+    return true;
+  });
+  const by={added:(a,b)=>(b.added||0)-(a.added||0),edited:(a,b)=>(b.edited||b.added||0)-(a.edited||a.added||0),
+    year:(a,b)=>String(b.year||'').localeCompare(String(a.year||''))||(b.added||0)-(a.added||0),
+    title:(a,b)=>String(a.title||'').localeCompare(String(b.title||''))};
+  return list.sort(by[F.sort]||by.added);
+}
+function snippet(p,ts){
+  const n=String(p.notes||'').trim();if(!n)return '';
+  let start=0;
+  if(ts.length&&(F.scope==='all'||F.scope==='notes')){const nn=norm(n);let best=-1;for(const t of ts){const i=nn.indexOf(t);if(i>=0&&(best<0||i<best))best=i;}if(best>70)start=best-70;}
+  const s=n.slice(start,start+230);
+  return (start?'…':'')+hl(s,ts)+(start+230<n.length?'…':'');
+}
+// Corresponding authors are stored by name in p.corresponding and shown in bold
+const isCorr=(p,x)=>(p.corresponding||[]).some(c=>norm(c)===norm(x));
+function authorLine(p,ts){
+  const a=p.authors||[];if(!a.length)return '<span>No authors yet</span>';
+  const b=x=>{const c=isCorr(p,x),inner=hl(lastName(x),F.scope==='all'||F.scope==='authors'?ts:[]);
+    return `<button type="button" data-author="${esc(lastName(x))}" title="Show papers by ${esc(x)}${c?' (corresponding author)':''}"${c?' class="corr"':''}>${c?`<strong>${inner}</strong>`:inner}</button>`;};
+  if(a.length<=4)return a.map(b).join(', ');
+  // long lists: first three … last, plus any corresponding author who would otherwise be hidden
+  const mid=a.slice(3,-1).filter(x=>isCorr(p,x));
+  return a.slice(0,3).map(b).join(', ')+` … ${mid.length?mid.map(b).join(', ')+' … ':''}${b(a[a.length-1])} <span>(${a.length} authors)</span>`;
+}
+const cleanPmid=s=>(String(s||'').match(/\d{1,9}/)||[''])[0];
+const pubmed=id=>`https://pubmed.ncbi.nlm.nih.gov/${cleanPmid(id)}/`;
+// Selecting papers (for export): a checkbox on each card or row while Select is on
+let selecting=false;const sel=new Set();
+const pickBox=p=>selecting?`<input type="checkbox" class="selpick" data-pick="${esc(p.id)}"${sel.has(p.id)?' checked':''} aria-label="Select ${esc(String(p.title||'paper').slice(0,80))}">`:'';
+function card(p,ts){
+  const st=p.status||'to-read';const sn=snippet(p,ts);
+  return `<article class="card${selecting&&sel.has(p.id)?' sel':''}" draggable="true" data-drag="${esc(p.id)}">
+  <div class="meta">${pickBox(p)}<span class="yr">${esc(p.year||'n.d.')}</span><span class="jn">${esc(p.journal||'')}</span><span class="st ${esc(st)}">${esc(STATUS[st]||'To read')}</span></div>
+  <h3><button type="button" data-open="${esc(p.id)}">${hl(p.title||'Untitled paper',F.scope==='authors'||F.scope==='notes'?[]:ts)}</button></h3>
+  <p class="au">${authorLine(p,ts)}</p>
+  ${sn?`<p class="snip">${sn}</p>`:'<p class="nonote">No notes yet</p>'}
+  <div class="tags">${(p.tags||[]).map(t=>`<button type="button" class="tag${F.tags.has(t)?' on':''}" ${tagStyle(t)} data-tag="${esc(t)}">${hl(t,F.scope==='all'?ts:[])}</button>`).join('')}</div>
+  ${p.pmid||p.doi||p.pdf||F.project?`<p class="links">${p.pdf?`<button type="button" class="linkbtn" data-pdf="${esc(p.id)}">Open PDF</button>`:''}${p.pmid?`<a href="${pubmed(p.pmid)}" target="_blank" rel="noopener">Open in PubMed</a>`:''}${p.doi?`<a href="https://doi.org/${esc(encodeURI(p.doi))}" target="_blank" rel="noopener">DOI</a>`:''}${F.project?`<button type="button" class="linkbtn unproj" data-unproj="${esc(p.id)}">Remove from project</button>`:''}</p>`:''}
+</article>`;
+}
+// Compact one-line-per-paper view
+function row(p,ts){
+  const st=p.status||'to-read';const sn=snippet(p,ts);
+  return `<article class="row${selecting&&sel.has(p.id)?' sel':''}" draggable="true" data-drag="${esc(p.id)}">
+  ${pickBox(p)}<span class="yr">${esc(p.year||'n.d.')}</span>
+  <div>
+    <h3><button type="button" data-open="${esc(p.id)}">${hl(p.title||'Untitled paper',F.scope==='authors'||F.scope==='notes'?[]:ts)}</button></h3>
+    <p class="au">${authorLine(p,ts)}${p.journal?` · ${esc(p.journal)}`:''}</p>
+    ${sn?`<p class="rnote">${sn.replace(/\n+/g,' ')}</p>`:''}
+  </div>
+  <div class="rside"><span class="st ${esc(st)}">${esc(STATUS[st]||'To read')}</span>
+    ${p.pdf?`<button type="button" class="linkbtn" data-pdf="${esc(p.id)}">Open PDF</button>`:''}
+    ${F.project?`<button type="button" class="linkbtn unproj" data-unproj="${esc(p.id)}">Remove from project</button>`:''}
+    ${(p.tags||[]).length?`<div class="tags">${p.tags.map(t=>`<button type="button" class="tag${F.tags.has(t)?' on':''}" ${tagStyle(t)} data-tag="${esc(t)}">${hl(t,F.scope==='all'?ts:[])}</button>`).join('')}</div>`:''}
+  </div>
+</article>`;
+}
+function render(){
+  const ts=terms(F.q),vis=visible();
+  const base=scoped(),withNotes=base.filter(p=>String(p.notes||'').trim()).length;
+  const signedOut=mode==='firebase'&&auth&&!auth.currentUser;
+  $('#addBtn').disabled=signedOut;
+  $('#count').textContent=signedOut?'Sign in to open your library':mode==='loading'||(mode==='firebase'&&!connected&&!papers.length)?'Opening your library…':
+    (vis.length===base.length?`${base.length} ${base.length===1?'paper':'papers'}`:`${vis.length} of ${base.length} papers`)+(F.project?' in this project':'')+` · ${withNotes} with notes`;
+  if(signedOut){$('#cards').innerHTML='<div class="signin"><h3>Sign in to open your library</h3><p>Your papers are stored in your Firebase project, and only your Google account can read them.</p><button class="btn pri" type="button" data-signin>Sign in with Google</button></div>';renderSide();renderActive();return;}
+  if(!papers.length)$('#cards').innerHTML=mode==='loading'||(mode==='firebase'&&!connected)?'<div class="empty"><h3>Opening your library…</h3></div>':
+    '<div class="empty"><h3>Your library is empty</h3><p>Add your first paper: drop in a PDF or paste a citation and the details fill in.</p><div class="btnrow" style="justify-content:center"><button class="btn pri" type="button" data-add>Add paper</button><button class="btn" type="button" data-import-refs>Import from EndNote or Zotero</button></div></div>';
+  else if(F.project&&!base.length)$('#cards').innerHTML='<div class="empty"><h3>No papers in this project yet</h3><p>Drag cards from the Library tab onto this project\'s tab, tick the project in a paper\'s details, or add a new paper here.</p><button class="btn pri" type="button" data-add>Add paper</button></div>';
+  else if(!vis.length)$('#cards').innerHTML='<div class="empty"><h3>No papers match</h3><p>Try fewer words, or search everything instead of one field.</p><button class="btn" type="button" data-clear>Clear search and filters</button></div>';
+  else $('#cards').innerHTML=vis.map(p=>P.view==='list'?row(p,ts):card(p,ts)).join('');
+  $('#cards').classList.toggle('list',P.view==='list'&&vis.length>0);
+  $('#cards').classList.toggle('selecting',selecting);
+  renderSide();renderActive();renderSel();renderTabs();
+}
+const AUTHOR_MAX=7;let allAuthors=false;
+$('#authors').addEventListener('click',e=>{if(e.target.closest('[data-more-authors]')){allAuthors=!allAuthors;renderSide();$('#authors [data-more-authors]')?.focus();}});
+function renderSide(){
+  const counts=new Map();
+  const base=scoped();
+  for(const p of base)for(const a of new Set((p.authors||[]).map(lastName).filter(Boolean)))counts.set(a,(counts.get(a)||0)+1);
+  // Most frequent authors first; 7 shown until "See more" (a selected author always stays visible)
+  const all=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  let top=allAuthors?all:all.slice(0,AUTHOR_MAX);
+  if(!allAuthors&&F.author){const sel=all.find(([a])=>norm(a)===norm(F.author));if(sel&&!top.includes(sel))top=[...top,sel];}
+  const more=all.length>AUTHOR_MAX?`<button type="button" class="linkbtn morebtn" data-more-authors aria-expanded="${allAuthors}">${allAuthors?'See fewer':`See more (${all.length-AUTHOR_MAX})`}</button>`:'';
+  $('#authors').innerHTML=top.length?top.map(([a,n])=>`<button type="button" class="li${norm(F.author)===norm(a)?' on':''}" data-author="${esc(a)}"><span>${esc(a)}</span><span class="n">${n}</span></button>`).join('')+more:'<p class="faint">Authors appear here as you add papers.</p>';
+  $('#authorList').innerHTML=[...counts.keys()].sort().map(a=>`<option value="${esc(a)}">`).join('');
+  const tc=new Map();for(const p of base)for(const t of p.tags||[])tc.set(t,(tc.get(t)||0)+1);
+  const tags=[...tc].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  $('#tagFilter').innerHTML=tags.length?tags.map(([t,n])=>`<button type="button" class="tag${F.tags.has(t)?' on':''}" ${tagStyle(t)} data-tag="${esc(t)}">${esc(t)} <span style="opacity:.65">${n}</span></button>`).join(''):'<p class="faint">Tags you add to papers show here.</p>';
+  $('#tagList').innerHTML=tags.map(([t])=>`<option value="${esc(t)}">`).join('');
+  const sc={all:base.length};for(const k in STATUS)sc[k]=base.filter(p=>(p.status||'to-read')===k).length;
+  $('#status').innerHTML=[['all','All'],...Object.entries(STATUS)].map(([k,l])=>`<button type="button" class="${F.status===k?'on':''}" data-status="${k}">${l} ${sc[k]}</button>`).join('');
+}
+function renderActive(){
+  const bits=[];
+  if(F.q)bits.push(`Search: “${esc(F.q)}”`);
+  if(F.author)bits.push(`Author: ${esc(F.author)}`);
+  for(const t of F.tags)bits.push(`Tag: ${esc(t)}`);
+  if(F.status!=='all')bits.push(esc(STATUS[F.status]));
+  $('#active').innerHTML=bits.length?bits.join(' · ')+' <button class="btn quiet" type="button" data-clear style="min-height:36px">Clear all</button>':'';
+  const n=F.tags.size+(F.author?1:0)+(F.status!=='all'?1:0);
+  $('#filtCount').textContent=n?`(${n} on)`:'';
+}
+function clearAll(){F.q='';F.author='';F.tags.clear();F.status='all';$('#q').value='';$('#fAuthor').value='';render();}
+
+// ---------- events on the list and filters ----------
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-author],[data-tag],[data-open],[data-status],[data-clear],[data-add],[data-signin],[data-pdf],[data-unproj]');
+  if(!t)return;
+  if(t.dataset.pdf){openSavedPdf(t.dataset.pdf);return;}
+  if(t.dataset.unproj){removeFromProject(t.dataset.unproj,F.project);return;}
+  if(t.dataset.signin!==undefined){signIn();return;}
+  if(t.dataset.add!==undefined){openPanel(null);return;}
+  if(t.dataset.clear!==undefined){clearAll();return;}
+  if(t.dataset.open){const p=papers.find(x=>x.id===t.dataset.open);if(p)openPanel(p);return;}
+  if(t.dataset.status){F.status=t.dataset.status;render();return;}
+  if(t.dataset.author!==undefined){const a=t.dataset.author;F.author=norm(F.author)===norm(a)?'':a;$('#fAuthor').value=F.author;render();return;}
+  if(t.dataset.tag!==undefined&&!t.closest('#panel')){const g=t.dataset.tag;F.tags.has(g)?F.tags.delete(g):F.tags.add(g);render();}
+});
+let qt;
+$('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();render();},120);});
+$('#scope').addEventListener('change',e=>{F.scope=e.target.value;render();});
+$('#sort').addEventListener('change',e=>{F.sort=e.target.value;render();});
+$('#fAuthor').addEventListener('input',e=>{F.author=e.target.value;render();});
+$('#addBtn').addEventListener('click',()=>openPanel(null));
+const wide=matchMedia('(min-width:821px)');
+const syncFilt=()=>{if(wide.matches)$('#filt').open=true;};
+syncFilt();wide.addEventListener?.('change',syncFilt);
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus();}
+  if(e.key==='Escape'&&!$('#panel').hidden)closePanel();
+  else if(e.key==='Escape'&&selecting&&document.activeElement.id!=='q')setSelecting(false);
+});
+
+// ---------- select papers and export them (CSV, EndNote XML, RIS for Zotero, BibTeX) ----------
+function renderSel(){
+  $('#selbar').hidden=!selecting;document.body.classList.toggle('selecting',selecting);
+  $('#selectBtn').setAttribute('aria-pressed',String(selecting));
+  for(const id of [...sel])if(!papers.some(p=>p.id===id))sel.delete(id);   // forget deleted papers
+  const n=sel.size,shown=visible().length;
+  $('#selCount').textContent=`${n} selected`;
+  $('#selAll').textContent=`Select all shown (${shown})`;$('#selAll').disabled=!shown;
+  $('#selNone').disabled=!n;$('#expBtn').disabled=!n;
+}
+function setSelecting(on){selecting=on;if(!on)sel.clear();render();if(on)$('#selAll').focus({preventScroll:true});}
+$('#selectBtn').addEventListener('click',()=>setSelecting(!selecting));
+$('#selDone').addEventListener('click',()=>{setSelecting(false);$('#selectBtn').focus();});
+$('#selAll').addEventListener('click',()=>{for(const p of visible())sel.add(p.id);render();});
+$('#selNone').addEventListener('click',()=>{sel.clear();render();});
+$('#cards').addEventListener('change',e=>{
+  const b=e.target.closest('[data-pick]');if(!b)return;
+  b.checked?sel.add(b.dataset.pick):sel.delete(b.dataset.pick);
+  b.closest('.card,.row')?.classList.toggle('sel',b.checked);renderSel();
+});
+const EXP_KEY='reading-room-export-format';
+{const f=lsGet(EXP_KEY);if(f&&[...$('#expFmt').options].some(o=>o.value===f))$('#expFmt').value=f;}
+$('#expFmt').addEventListener('change',e=>lsSet(EXP_KEY,e.target.value));
+// Selected papers, in the order they are shown, then any selected papers hidden by the current filters
+function selectedPapers(){
+  const order=new Map(visible().map((p,i)=>[p.id,i]));
+  return papers.filter(p=>sel.has(p.id)).sort((a,b)=>(order.get(a.id)??1e9)-(order.get(b.id)??1e9));
+}
+const splitPages=pg=>{const m=String(pg||'').split(/\s*[-–—]\s*/);return {sp:m[0]||'',ep:m.slice(1).join('-')};};
+const flat=s=>String(s||'').replace(/\s*\n+\s*/g,' ').trim();
+// CSV: one row per paper; a UTF-8 mark so Excel shows accents correctly
+function toCSV(list){
+  const cols=[['Title',p=>p.title],['Authors',p=>(p.authors||[]).join('; ')],['Corresponding author',p=>(p.corresponding||[]).join('; ')],
+    ['Journal',p=>p.journal],['Year',p=>p.year],['Volume',p=>p.volume],['Pages',p=>p.pages],['DOI',p=>p.doi],['PMID',p=>p.pmid],
+    ['Link',p=>p.url],['Reading status',p=>STATUS[p.status]||''],['Tags',p=>(p.tags||[]).join('; ')],['Projects',p=>(p.projects||[]).map(id=>projById(id)?.name).filter(Boolean).join('; ')],['PDF',p=>p.pdf?.name||''],
+    ['My notes',p=>p.notes],['Abstract',p=>p.abstract],['Added',p=>p.added>1e11?new Date(p.added).toISOString().slice(0,10):'']];
+  // quote every cell; a cell that starts like a formula gets a leading space so spreadsheets show it as text
+  const cell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s=' '+s;return '"'+s.replace(/"/g,'""')+'"';};
+  return '﻿'+[cols.map(c=>cell(c[0])).join(','),...list.map(p=>cols.map(c=>cell(c[1](p))).join(','))].join('\r\n')+'\r\n';
+}
+// EndNote XML: File › Import › File, Import Option "EndNote generated XML"
+function toEndNote(list){
+  const x=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'})[c]);
+  const el=(t,v)=>v?`<${t}>${x(v)}</${t}>`:'';
+  const rec=p=>{
+    const urls=[p.url,p.pmid?pubmed(p.pmid):'',p.doi?'https://doi.org/'+p.doi:''].filter(Boolean);
+    return '<record><ref-type name="Journal Article">17</ref-type>'+
+      `<contributors><authors>${(p.authors||[]).map(a=>el('author',a)).join('')}</authors></contributors>`+
+      `<titles>${el('title',p.title)}${el('secondary-title',p.journal)}</titles>`+
+      (p.journal?`<periodical>${el('full-title',p.journal)}</periodical>`:'')+
+      el('pages',p.pages)+el('volume',p.volume)+
+      ((p.tags||[]).length?`<keywords>${p.tags.map(t=>el('keyword',t)).join('')}</keywords>`:'')+
+      (p.year?`<dates>${el('year',p.year)}</dates>`:'')+
+      el('electronic-resource-num',p.doi)+el('accession-num',p.pmid)+el('remote-database-name',p.pmid?'PubMed':'')+
+      el('abstract',p.abstract)+el('research-notes',p.notes)+el('label',STATUS[p.status]||'')+
+      (p.corresponding?.length?el('notes','Corresponding author: '+p.corresponding.join('; ')):'')+
+      (urls.length?`<urls><related-urls>${urls.map(u=>el('url',u)).join('')}</related-urls></urls>`:'')+
+      '</record>';
+  };
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<xml><records>\n${list.map(rec).join('\n')}\n</records></xml>\n`;
+}
+// RIS: Zotero (File › Import), Mendeley, EndNote. Notes become a Zotero note; tags become Zotero tags.
+function toRIS(list){
+  const rec=p=>{
+    const L=[['TY','JOUR'],['TI',flat(p.title)],...(p.authors||[]).map(a=>['AU',a]),['T2',p.journal],['JO',p.journal],['PY',p.year],['VL',p.volume]];
+    const {sp,ep}=splitPages(p.pages);L.push(['SP',sp],['EP',ep],['DO',p.doi],['AN',p.pmid],['UR',p.url||(p.doi?'https://doi.org/'+p.doi:p.pmid?pubmed(p.pmid):'')]);
+    for(const t of p.tags||[])L.push(['KW',t]);
+    L.push(['AB',flat(p.abstract)]);
+    if(String(p.notes||'').trim())L.push(['N1',esc(p.notes.trim()).replace(/\r?\n/g,'<br>')]);
+    if(p.corresponding?.length)L.push(['N1','Corresponding author: '+esc(p.corresponding.join('; '))]);
+    if(p.pmid)L.push(['N1','PMID: '+p.pmid]);
+    L.push(['ER','']);
+    return L.filter(([k,v])=>k==='ER'||String(v??'').trim()).map(([k,v])=>`${k}  - ${String(v??'').trim()}`).join('\r\n');
+  };
+  return list.map(rec).join('\r\n\r\n')+'\r\n';
+}
+// BibTeX: keys made unique (Hammond2019, Hammond2019a…); notes go in the "annote" field
+function toBib(list){
+  const seen=new Map();
+  return list.map(p=>{
+    let b=bibtex(p);const k=b.match(/^@article\{([^,]*),/)[1];const n=seen.get(k)||0;seen.set(k,n+1);
+    if(n)b=b.replace(/^@article\{[^,]*,/,`@article{${k}${String.fromCharCode(96+n)},`);
+    const extra=[['pmid',p.pmid],['url',p.url],['keywords',(p.tags||[]).join(', ')],['abstract',flat(p.abstract)],['annote',flat(p.notes)]].filter(x=>x[1]);
+    return extra.length?b.replace(/\n\}$/,',\n'+extra.map(([k,v])=>`  ${k} = {${String(v).replace(/[{}]/g,'')}}`).join(',\n')+'\n}'):b;
+  }).join('\n\n').split('\n').map(l=>/^\s*(url|doi) = /.test(l)?l:l.replace(/(^|[^\\])([&%])/g,'$1\\$2').replace(/(\d)\s*–\s*/g,'$1--')).join('\n')+'\n';
+}
+const EXPORTS={
+  csv:{fn:toCSV,ext:'csv',type:'text/csv;charset=utf-8',label:'CSV'},
+  endnote:{fn:toEndNote,ext:'xml',type:'application/xml',label:'EndNote XML'},
+  ris:{fn:toRIS,ext:'ris',type:'application/x-research-info-systems',label:'RIS'},
+  bibtex:{fn:toBib,ext:'bib',type:'application/x-bibtex',label:'BibTeX'}
+};
+$('#expBtn').addEventListener('click',()=>{
+  const list=selectedPapers();if(!list.length){toast('Select some papers first');return;}
+  const f=EXPORTS[$('#expFmt').value]||EXPORTS.csv;
+  download(new Blob([f.fn(list)],{type:f.type}),`${fileBase()} ${list.length} paper${list.length===1?'':'s'} ${today()}.${f.ext}`);
+  toast(`Exported ${list.length} paper${list.length===1?'':'s'} as ${f.label}${list.some(p=>p.pdf)?' (PDFs are not included)':''}`);
+});
+
+// ---------- toast ----------
+let toastT;
+function toast(text,undo){
+  $('#toastText').textContent=text;const b=$('#toastBtn');b.hidden=!undo;b.onclick=undo?()=>{undo();$('#toast').hidden=true;}:null;
+  $('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true;},undo?7000:2600);
+}
+
+// ---------- PDFs: kept in this browser's IndexedDB, keyed by paper id (too large for localStorage or the free Firebase plan) ----------
+const PDFS={
+  p:null,
+  open(){return this.p||(this.p=new Promise((ok,no)=>{try{const r=indexedDB.open('paper-library-pdfs',2);r.onupgradeneeded=()=>{const db=r.result;for(const n of ['pdfs','meta'])if(!db.objectStoreNames.contains(n))db.createObjectStore(n);};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}}));},
+  async run(mode,fn,store='pdfs'){const db=await this.open();return new Promise((ok,no)=>{const t=db.transaction(store,mode);const req=fn(t.objectStore(store));t.oncomplete=()=>ok(req&&req.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});},
+  async put(id,file){const blob=new Blob([await file.arrayBuffer()],{type:'application/pdf'});return this.run('readwrite',s=>s.put({blob,name:file.name,size:file.size},id));},
+  get(id){return this.run('readonly',s=>s.get(id));},
+  del(id){return this.run('readwrite',s=>s.delete(id));}
+};
+const mb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+// Open in a new tab. The tab is opened during the click so Firefox does not treat it as a pop-up.
+async function openPdfBlob(getBlob,fallbackUrl){
+  const w=window.open('','_blank');
+  let blob=null;try{blob=await getBlob();}catch(e){}
+  if(!blob&&fallbackUrl&&w){w.location.href=new URL(fallbackUrl,location.href).href;return;}
+  if(!blob){if(w)w.close();toast('That PDF is not on this computer. Open the paper and attach it again.');return;}
+  const url=URL.createObjectURL(blob);
+  if(w)w.location.href=url;else{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+}
+// Look in this browser first, then in the auto-save folder, then next to this page (a library folder opened from disk)
+const openSavedPdf=id=>openPdfBlob(async()=>{
+  const r=await PDFS.get(id).catch(()=>null);if(r&&r.blob)return r.blob;
+  if(dir&&folderState==='ok'){try{return await (await (await dir.getDirectoryHandle('pdfs')).getFileHandle(id+'.pdf')).getFile();}catch(e){}}
+  return null;
+},FOLDER_LIB&&FOLDER_LIB.pdfs&&FOLDER_LIB.pdfs[id]);
+
+// ---------- editor panel ----------
+let cur=null,tagsCur=[],lastSaved='',saveT=null,chain=Promise.resolve(),opener=null;
+const newId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const cleanDoi=s=>String(s||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'').replace(/^doi:\s*/i,'').replace(/[.,;)\]]+$/,'');
+const FIELDS=['title','journal','year','volume','pages','pmid','doi','url','abstract','notes'];
+function fill(p){
+  for(const k of FIELDS)$('#f_'+k).value=p[k]||'';
+  $('#f_authors').value=(p.authors||[]).map(a=>isCorr(p,a)?a+' *':a).join('\n');
+  $('#f_status').value=p.status||'to-read';$('#f_status').className='in hue '+$('#f_status').value;
+  tagsCur=[...(p.tags||[])];renderChips();links();
+  projCur=[...(p.projects||[])];renderProjPick();
+  pdfMeta=p.pdf&&p.pdf.name?{name:String(p.pdf.name),size:+p.pdf.size||0}:null;pendingPdf=null;renderPdfRow();
+}
+function collect(){
+  const o={};for(const k of FIELDS)o[k]=k==='notes'?$('#f_notes').value:$('#f_'+k).value.trim();
+  o.doi=cleanDoi(o.doi);o.pmid=cleanPmid(o.pmid);
+  // a * after a name marks the corresponding author
+  const lines=$('#f_authors').value.split('\n').map(s=>s.trim()).filter(s=>s.replace(/\*/g,'').trim());
+  o.authors=lines.map(s=>s.replace(/\s*\*+\s*$/,'').trim());
+  o.corresponding=lines.filter(s=>/\*\s*$/.test(s)).map(s=>s.replace(/\s*\*+\s*$/,'').trim());
+  o.status=$('#f_status').value;o.tags=[...tagsCur];o.projects=[...projCur];
+  o.pdf=pdfMeta?{name:pdfMeta.name,size:pdfMeta.size}:null;
+  return o;
+}
+// PDF row in the editor: pdfMeta is what the paper record says; pendingPdf is a file not yet stored (new paper)
+let pdfMeta=null,pendingPdf=null;
+function renderPdfRow(){
+  $('#pdfName').textContent=pdfMeta?`${pdfMeta.name} (${mb(pdfMeta.size)})${pendingPdf?' · saved with the paper':''}`:'No PDF attached';
+  $('#pdfOpen').hidden=!pdfMeta;$('#pdfRemove').hidden=!pdfMeta;
+  $('#pdfAttachLbl').firstChild.textContent=pdfMeta?'Replace PDF':'Attach PDF';
+}
+async function attachPdf(file){
+  if(!cur||!file)return;
+  if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){toast('That file is not a PDF');return;}
+  if(cur.isNew){pendingPdf=file;pdfMeta={name:file.name,size:file.size};renderPdfRow();return;}
+  const me=cur;
+  try{await PDFS.put(me.id,file);}catch(e){toast('This browser would not store the PDF ('+(e&&e.name||'error')+').');return;}
+  if(cur!==me)return;
+  pdfMeta={name:file.name,size:file.size};pendingPdf=null;renderPdfRow();queueSave();toast('PDF attached');
+}
+$('#pdfAttach').addEventListener('change',e=>{attachPdf(e.target.files[0]);e.target.value='';});
+$('#pdfOpen').addEventListener('click',()=>{
+  if(pendingPdf){const f=pendingPdf;openPdfBlob(async()=>f);}else if(cur)openSavedPdf(cur.id);
+});
+$('#pdfRemove').addEventListener('click',async()=>{
+  if(!cur)return;
+  if(!cur.isNew){try{await PDFS.del(cur.id);}catch(e){}}
+  pdfMeta=null;pendingPdf=null;renderPdfRow();queueSave();
+});
+function links(){
+  const d=cleanDoi($('#f_doi').value),u=$('#f_url').value.trim();
+  const pm=cleanPmid($('#f_pmid').value),pl=$('#pmidLink');
+  pl.hidden=!pm;if(pm)pl.href=pubmed(pm);
+  const dl=$('#doiLink'),ul=$('#urlLink');
+  dl.hidden=!d;if(d)dl.href='https://doi.org/'+encodeURI(d);
+  const okU=/^https:\/\//i.test(u);ul.hidden=!okU;if(okU)ul.href=u;
+}
+function renderChips(){
+  $('#tagChips').innerHTML=tagsCur.map((t,i)=>`<span class="chip" ${tagStyle(t)}>${esc(t)}<button type="button" data-rm="${i}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join('');
+}
+function addTag(v){
+  v=String(v||'').replace(/,/g,' ').trim();if(!v)return;
+  if(!tagsCur.some(t=>norm(t)===norm(v))){tagsCur.push(v);renderChips();queueSave();}
+  $('#f_tag').value='';
+}
+$('#f_tag').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();addTag(e.target.value);}});
+$('#f_tag').addEventListener('change',e=>addTag(e.target.value));
+$('#f_status').addEventListener('change',e=>{e.target.className='in hue '+e.target.value;});
+$('#tagChips').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;tagsCur.splice(+b.dataset.rm,1);renderChips();queueSave();});
+
+function openPanel(p){
+  opener=document.activeElement;
+  cur={id:p?p.id:newId(),isNew:!p};
+  fill(p||{status:'read',projects:F.project?[F.project]:[]});
+  lastSaved=p?JSON.stringify(collect()):'';
+  $('#pTitle').textContent=p?'Paper details':'Add a paper';
+  $('#imp').open=!p;$('#paste').value='';msg('');
+  $('#saveBtn').hidden=!!p;$('#delBtn').hidden=!p;$('#saved').textContent=p?'Changes save as you type':'';
+  $('#closeBtn').textContent='Close';disarm();$('#copyBox').hidden=true;$('#unsaved').hidden=true;$('#dup').hidden=true;dupOf=null;
+  setTimeout(()=>preview(),0);
+  $('#scrim').hidden=false;$('#panel').hidden=false;$('.pb').scrollTop=0;
+  (p?$('#f_notes'):$('#paste')).focus({preventScroll:true});
+}
+// Closing a new paper that has content asks first: save, discard, or keep editing
+function hidePanel(){
+  $('#unsaved').hidden=true;$('#panel').hidden=true;$('#scrim').hidden=true;cur=null;
+  if(opener&&document.contains(opener))opener.focus({preventScroll:true});
+}
+async function closePanel(){
+  if(!cur){hidePanel();return;}
+  if(cur.isNew){
+    const o=collect();
+    if(o.title||o.doi||o.pmid||o.notes.trim()){$('#unsaved').hidden=false;$('#saveCloseBtn').focus();return;}
+    hidePanel();return;
+  }
+  clearTimeout(saveT);await save();hidePanel();
+}
+$('#closeBtn').addEventListener('click',closePanel);
+$('#scrim').addEventListener('click',closePanel);
+$('#discardBtn').addEventListener('click',hidePanel);
+$('#keepBtn').addEventListener('click',()=>{$('#unsaved').hidden=true;});
+$('#saveCloseBtn').addEventListener('click',async()=>{
+  $('#unsaved').hidden=true;
+  if(await saveNew())hidePanel();
+});
+
+// Say why a save failed, so a setup problem can be fixed (Instructions › Connect to Firebase step numbers)
+function saveErr(e){
+  const c=e&&e.code||'';
+  if(c==='signed-out')return 'Not saved: sign in first.';
+  if(c==='browser-storage-blocked')return `Not saved: this browser is blocking saved data for this page (${e.message}). In Firefox, check that it is not a private window and that "Delete cookies and site data when Firefox is closed" is off, or set up Firebase.`;
+  if(c==='permission-denied')return 'Not saved: Firebase refused it. Check that the email in your Firestore rules (Instructions › Connect to Firebase, step 4) is the Google account you signed in with, and that the rules were published.';
+  if(c==='not-found'||c==='failed-precondition')return 'Not saved: the Firestore database does not exist yet (Instructions › Connect to Firebase, step 3).';
+  if(c==='unavailable')return 'Not saved: Firebase cannot be reached. Check your internet connection.';
+  if(c==='resource-exhausted')return 'Not saved: the free Firebase daily limit was reached. Try again tomorrow.';
+  const why=c||(e&&e.message)||String(e);
+  return `Could not save (${why}). Try again, and if it keeps happening send this message to Claude.`;
+}
+function queueSave(){if(!cur||cur.isNew)return;$('#saved').textContent='Editing…';clearTimeout(saveT);saveT=setTimeout(save,700);}
+function save(){
+  chain=chain.then(async()=>{
+    if(!cur||cur.isNew)return;
+    const o=collect(),key=JSON.stringify(o);if(key===lastSaved){$('#saved').textContent='All changes saved';return;}
+    const base=papers.find(x=>x.id===cur.id);
+    try{await put(cur.id,{...o,added:base?.added||Date.now(),edited:Date.now()});lastSaved=key;if(cur)$('#saved').textContent='All changes saved';}
+    catch(e){$('#saved').textContent=saveErr(e);console.error('Save failed',e);}
+  });
+  return chain;
+}
+$('#form').addEventListener('input',e=>{if(e.target.id==='f_tag')return;if(/^f_(doi|url|pmid)$/.test(e.target.id))links();queueSave();});
+$('#form').addEventListener('submit',e=>e.preventDefault());
+// Same paper = same DOI, same PMID, or (when neither matches) the same title ignoring case and punctuation
+const normTitle=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim();
+function findDup(o,exceptId,list=papers){
+  const d=cleanDoi(o.doi).toLowerCase(),pm=cleanPmid(o.pmid),t=normTitle(o.title);
+  return list.find(p=>p.id!==exceptId&&(
+    (d&&cleanDoi(p.doi).toLowerCase()===d)||(pm&&cleanPmid(p.pmid)===pm)||(t.length>15&&normTitle(p.title)===t)));
+}
+let dupOf=null;
+function checkDup(){
+  dupOf=cur&&cur.isNew?findDup(collect(),cur.id):null;
+  $('#dup').hidden=!dupOf;
+  if(dupOf){
+    const when=dupOf.added?new Date(dupOf.added).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+    $('#dupText').textContent=`Already in your library: “${String(dupOf.title||'Untitled').slice(0,90)}”${when?` (added ${when})`:''}.`;
+  }
+  return dupOf;
+}
+$('#dupOpen').addEventListener('click',()=>{const p=dupOf;if(p){$('#unsaved').hidden=true;openPanel(p);}});
+// Save a new paper; returns true when it was stored. Errors show in the footer, next to the button.
+async function saveNew(){
+  if(!cur)return false;
+  const o=collect();
+  if(!o.title){$('#saved').textContent='Add a title first, or look the paper up.';$('#f_title').focus();return false;}
+  if(checkDup()){$('#saved').textContent='Not saved: this paper is already in your library.';$('#dup').scrollIntoView({block:'nearest'});return false;}
+  $('#saveBtn').disabled=true;let ok=false;
+  try{
+    const me=cur,now=Date.now(),file=pendingPdf;await put(me.id,{...o,added:now,edited:now});
+    me.isNew=false;lastSaved=JSON.stringify(o);ok=true;
+    if(file){
+      pendingPdf=null;
+      try{await PDFS.put(me.id,file);}
+      catch(e){if(cur===me){pdfMeta=null;renderPdfRow();}await put(me.id,{...o,pdf:null,added:now,edited:Date.now()}).catch(()=>{});toast('Paper saved, but this browser would not store the PDF.');}
+      if(cur===me)renderPdfRow();
+    }
+    $('#pTitle').textContent='Paper details';$('#saveBtn').hidden=true;$('#delBtn').hidden=false;$('#imp').open=false;
+    $('#saved').textContent='Saved. Changes now save as you type';toast('Added to your library');
+  }catch(e){$('#saved').textContent=saveErr(e);console.error('Save failed',e);}
+  $('#saveBtn').disabled=false;
+  return ok;
+}
+$('#saveBtn').addEventListener('click',saveNew);
+let delArmed=false,delT;
+function disarm(){delArmed=false;const b=$('#delBtn');b.textContent='Delete';b.classList.remove('armed');}
+$('#delBtn').addEventListener('click',async()=>{
+  if(!delArmed){delArmed=true;const b=$('#delBtn');b.textContent='Confirm delete';b.classList.add('armed');clearTimeout(delT);delT=setTimeout(disarm,4000);return;}
+  disarm();const id=cur.id,old=papers.find(x=>x.id===id);clearTimeout(saveT);
+  hidePanel();
+  // the PDF is removed only after the Undo window, if the paper is still gone
+  if(old&&old.pdf)setTimeout(()=>{if(!papers.find(x=>x.id===id))PDFS.del(id).catch(()=>{});},9000);
+  try{await remove(id);toast(`Deleted “${(old?.title||'paper').slice(0,50)}”`,old?()=>{const {id:_,...body}=old;put(id,{...body,edited:Date.now()});}:null);}
+  catch(e){toast('Could not delete. Try again.');}
+});
+
+// ---------- copy ----------
+// Authors are stored as "Last, Given"; each style formats names and lists differently
+function nameParts(s){
+  s=String(s||'').trim();
+  if(s.includes(',')){const [l,...r]=s.split(',');return {last:l.trim(),given:r.join(',').trim()};}
+  const t=s.split(/\s+/);
+  if(t.length>1&&/^[A-Z]{1,3}$/.test(t[t.length-1]))return {last:t.slice(0,-1).join(' '),given:t[t.length-1].split('').join(' ')};
+  return t.length===1?{last:s,given:''}:{last:t[t.length-1],given:t.slice(0,-1).join(' ')};
+}
+const initials=(g,dot,space)=>String(g||'').split(/[\s.]+/).filter(Boolean).map(w=>w.split('-').filter(Boolean).map(x=>x[0].toUpperCase()+(dot?'.':'')).join('-')).join(space?' ':'');
+const endP=s=>/[.?!]$/.test(s)?s:s+'.';
+const listJoin=(arr,sep,last)=>arr.length<2?(arr[0]||''):arr.slice(0,-1).join(sep)+last+arr[arr.length-1];
+const STYLES={
+  apa(p,A,T,Y,D){
+    const n=A.map(x=>x.given?`${x.last}, ${initials(x.given,true,true)}`:x.last);
+    const au=n.length>20?n.slice(0,19).join(', ')+', … '+n[n.length-1]:listJoin(n,', ',', & ');
+    return `${au} (${Y||'n.d.'}). ${endP(T)} ${p.journal||''}${p.volume?', '+p.volume:''}${p.pages?', '+p.pages:''}.${D?' '+D:''}`;
+  },
+  mla(p,A,T,Y,D){
+    const f=A[0]?(A[0].given?`${A[0].last}, ${A[0].given}`:A[0].last):'';
+    const au=A.length>2?f+', et al':A.length===2?`${f}, and ${[A[1].given,A[1].last].filter(Boolean).join(' ')}`:f;
+    return `${au?endP(au)+' ':''}"${endP(T)}" ${p.journal||''}${p.volume?', vol. '+p.volume:''}${Y?', '+Y:''}${p.pages?', pp. '+p.pages:''}${D?', '+D:''}.`;
+  },
+  chicago(p,A,T,Y,D){
+    const n=A.map((x,i)=>i===0?(x.given?`${x.last}, ${x.given}`:x.last):[x.given,x.last].filter(Boolean).join(' '));
+    const au=n.length>10?n.slice(0,7).join(', ')+', et al':n.length===2?n.join(' and '):listJoin(n,', ',', and ');
+    return `${au?endP(au)+' ':''}${Y||'n.d.'}. "${endP(T)}" ${p.journal||''}${p.volume?' '+p.volume:''}${p.pages?(p.volume?': ':' ')+p.pages:''}.${D?' '+D+'.':''}`;
+  },
+  vancouver(p,A,T,Y){
+    const n=A.map(x=>[x.last,initials(x.given,false,false)].filter(Boolean).join(' '));
+    const au=n.length>6?n.slice(0,6).join(', ')+', et al':n.join(', ');
+    return `${au?endP(au)+' ':''}${endP(T)} ${p.journal||''}. ${Y}${p.volume?';'+p.volume:''}${p.pages?':'+p.pages.replace(/–/g,'-'):''}.${p.doi?' doi:'+p.doi:''}`;
+  },
+  harvard(p,A,T,Y,D){
+    const n=A.map(x=>x.given?`${x.last}, ${initials(x.given,true,false)}`:x.last);
+    const au=n.length>3?n[0]+' et al.':listJoin(n,', ',' and ');
+    return `${au} (${Y||'no date'}) '${T.replace(/\.$/,'')}', ${p.journal||''}${p.volume?', '+p.volume:''}${p.pages?', pp. '+p.pages:''}.${D?' Available at: '+D+'.':''}`;
+  },
+  nature(p,A,T,Y){
+    const n=A.map(x=>x.given?`${x.last}, ${initials(x.given,true,true)}`:x.last);
+    const au=n.length>5?n[0]+' et al.':listJoin(n,', ',' & ');
+    return `${au?endP(au)+' ':''}${endP(T)} ${p.journal||''}${p.volume?' '+p.volume:''}${p.pages?', '+p.pages:''} (${Y||'n.d.'}).`;
+  },
+  bibtex:p=>bibtex(p)
+};
+function citation(p,style){
+  const A=(p.authors||[]).map(nameParts),T=String(p.title||'Untitled').trim(),Y=p.year||'',D=p.doi?'https://doi.org/'+p.doi:'';
+  return (STYLES[style]||STYLES.apa)(p,A,T,Y,D).replace(/\s+([.,])/g,'$1').replace(/\.\./g,'.').trim();
+}
+function bibtex(p){
+  const key=(lastName((p.authors||[])[0]||'paper').replace(/[^A-Za-z]/g,'')||'paper')+(p.year||'');
+  const f=[['title',p.title],['author',(p.authors||[]).join(' and ')],['journal',p.journal],['year',p.year],['volume',p.volume],['pages',p.pages],['doi',p.doi]].filter(x=>x[1]);
+  return `@article{${key},\n`+f.map(([k,v])=>`  ${k} = {${v}}`).join(',\n')+'\n}';
+}
+async function copy(text,label){
+  const box=$('#copyBox');
+  try{await navigator.clipboard.writeText(text);box.hidden=true;toast(label+' copied');}
+  catch(e){box.hidden=false;box.value=text;box.focus();box.select();toast('Copy blocked here: the text is selected below');}
+}
+const STYLE_KEY='paper-library-cite-style';
+try{const s=localStorage.getItem(STYLE_KEY);if(s&&STYLES[s])$('#citeStyle').value=s;}catch(e){}
+function preview(){if(cur)$('#citePreview').textContent=citation(collect(),$('#citeStyle').value);}
+$('#citeStyle').addEventListener('change',()=>{try{localStorage.setItem(STYLE_KEY,$('#citeStyle').value);}catch(e){}preview();});
+$('#citeBtn').addEventListener('click',()=>copy(citation(collect(),$('#citeStyle').value),$('#citeStyle').selectedOptions[0].textContent+' citation'));
+$('#form').addEventListener('input',()=>setTimeout(()=>{preview();if(cur&&cur.isNew)checkDup();},0));
+
+// ---------- autofill: BibTeX/RIS read directly; PMIDs and DOIs looked up in PubMed and Crossref ----------
+function msg(t,err){const m=$('#impMsg');m.textContent=t;m.classList.toggle('err',!!err);if(t&&err)$('#imp').open=true;}
+function findDoi(t){const m=String(t).match(/\b(10\.\d{4,9}\/[^\s"<>]+)/i);return m?cleanDoi(m[1]):'';}
+function parseBib(t){
+  const f={};const body=t.slice(t.indexOf('{')+1);let i=body.indexOf(',')+1;const re=/\s*([A-Za-z_-]+)\s*=\s*/y;
+  while(i>0&&i<body.length){
+    re.lastIndex=i;const m=re.exec(body);if(!m){i++;continue;}
+    i=re.lastIndex;let v='';const c=body[i];
+    if(c==='{'){let d=0,j=i;for(;j<body.length;j++){if(body[j]==='{')d++;else if(body[j]==='}'){d--;if(!d)break;}}v=body.slice(i+1,j);i=j+1;}
+    else if(c==='"'){let j=i+1;while(j<body.length&&body[j]!=='"')j++;v=body.slice(i+1,j);i=j+1;}
+    else{let j=i;while(j<body.length&&!/[,}\n]/.test(body[j]))j++;v=body.slice(i,j);i=j;}
+    f[m[1].toLowerCase()]=v.replace(/[{}]/g,'').replace(/\s+/g,' ').trim();
+    const k=body.indexOf(',',i);if(k<0)break;i=k+1;
+  }
+  return {title:f.title,authors:(f.author||'').split(/\s+and\s+/).map(s=>s.trim()).filter(Boolean),journal:f.journal||f.booktitle,year:f.year,volume:f.volume,pages:(f.pages||'').replace(/-+/,'–'),doi:f.doi,url:f.url,abstract:f.abstract,
+    pmid:f.pmid,tags:(f.keywords||'').split(/\s*[,;]\s*/).filter(Boolean),notes:f.annote||f.annotation||''};
+}
+function parseTagged(t){
+  const rows=[];
+  for(const line of t.split(/\r?\n/)){const m=line.match(/^([A-Z][A-Z0-9]{1,3})\s*-\s?(.*)$/);if(m)rows.push([m[1],m[2].trim()]);else if(rows.length&&/^\s+\S/.test(line))rows[rows.length-1][1]+=' '+line.trim();}
+  const g=k=>rows.filter(r=>r[0]===k).map(r=>r[1]);
+  const one=(...ks)=>{for(const k of ks){const v=g(k)[0];if(v)return v;}return '';};
+  let authors=g('FAU');if(!authors.length)authors=g('AU').concat(g('A1'));
+  let doi=one('DO');if(!doi){const l=[...g('LID'),...g('AID')].find(v=>/\[doi\]/.test(v));if(l)doi=l.replace(/\s*\[doi\]/,'');}
+  const sp=one('SP'),ep=one('EP'),pmid=one('PMID');
+  return {tags:g('KW').flatMap(k=>k.split(/\s*;\s*/)).filter(Boolean),notes:g('N1').map(htmlText).filter(Boolean).join('\n\n'),
+    title:one('TI','T1').replace(/\.$/,''),authors,journal:one('JT','JF','T2','JO','TA'),year:(one('PY','Y1','DA','DP').match(/\d{4}/)||[''])[0],
+    volume:one('VL','VI'),pages:one('PG')||(sp?sp+(ep?'–'+ep:''):''),doi,pmid:pmid||(one('AN').match(/^\d{5,9}$/)||[''])[0],url:/pubmed|ncbi/i.test(one('UR'))?'':one('UR'),abstract:one('AB','N2')};
+}
+// PubMed (NCBI E-utilities) and Crossref are free public APIs that allow browser requests.
+const EU='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status===404?'notfound':'http '+r.status);return r.json();}
+async function fetchPubmed(pmid){
+  const r=await fetch(`${EU}efetch.fcgi?db=pubmed&id=${encodeURIComponent(pmid)}&retmode=xml`);
+  if(!r.ok)throw new Error('http '+r.status);
+  const d=new DOMParser().parseFromString(await r.text(),'application/xml');
+  const a=d.querySelector('PubmedArticle');if(!a)throw new Error('notfound');
+  const t=s=>a.querySelector(s)?.textContent.trim()||'';
+  // PubMed has no "corresponding author" flag; the corresponding author is the one whose affiliation carries an email address
+  const corresponding=[];
+  const authors=[...a.querySelectorAll('AuthorList > Author')].map(au=>{
+    const ln=au.querySelector('LastName')?.textContent,fn=au.querySelector('ForeName')?.textContent||au.querySelector('Initials')?.textContent;
+    const name=ln?(fn?`${ln}, ${fn}`:ln):(au.querySelector('CollectiveName')?.textContent||'');
+    if(name&&[...au.querySelectorAll('AffiliationInfo > Affiliation')].some(x=>/Electronic address|[\w.+-]+@[\w-]+\.[\w.-]+/i.test(x.textContent)))corresponding.push(name);
+    return name;}).filter(Boolean);
+  const year=t('JournalIssue > PubDate > Year')||(t('JournalIssue > PubDate > MedlineDate').match(/\d{4}/)||[''])[0]||t('ArticleDate > Year');
+  const abstract=[...a.querySelectorAll('Abstract > AbstractText')].map(n=>(n.getAttribute('Label')?n.getAttribute('Label')+': ':'')+n.textContent.trim()).join('\n\n');
+  const doi=a.querySelector('ArticleIdList > ArticleId[IdType="doi"]')?.textContent||a.querySelector('ELocationID[EIdType="doi"]')?.textContent||'';
+  return {title:t('ArticleTitle').replace(/\.$/,''),authors,journal:t('Journal > Title'),year,volume:t('JournalIssue > Volume'),pages:t('Pagination > MedlinePgn'),doi,pmid:String(pmid),abstract,corresponding};
+}
+async function doiToPmid(doi){
+  try{const j=await getJSON(`${EU}esearch.fcgi?db=pubmed&retmode=json&term=${encodeURIComponent(doi+'[doi]')}`);
+    const ids=j?.esearchresult?.idlist||[];return ids.length===1?ids[0]:'';}catch(e){return '';}
+}
+async function fetchCrossref(doi){
+  const m=(await getJSON('https://api.crossref.org/works/'+encodeURI(doi))).message;
+  const dp=x=>x?.['date-parts']?.[0]?.[0];
+  return {title:(m.title||[])[0]||'',
+    authors:(m.author||[]).map(a=>a.family?(a.given?`${a.family}, ${a.given}`:a.family):(a.name||'')).filter(Boolean),
+    journal:(m['container-title']||[])[0]||'',year:String(dp(m.issued)||dp(m['published-print'])||dp(m['published-online'])||''),
+    volume:m.volume||'',pages:(m.page||'').replace(/-+/,'–'),doi:m.DOI||doi,
+    abstract:String(m.abstract||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().replace(/^Abstract\s*/i,'')};
+}
+// Fill gaps from PubMed (abstract, PMID) after a DOI, BibTeX or RIS lookup
+async function enrich(r){
+  try{
+    if(!r.pmid&&r.doi)r.pmid=await doiToPmid(r.doi);
+    if(r.pmid&&(!r.abstract||!r.authors?.length||!r.title||!r.corresponding)){const p=await fetchPubmed(r.pmid);for(const k in p)if(!r[k]||(Array.isArray(r[k])&&!r[k].length))r[k]=p[k];}
+  }catch(e){}
+  return r;
+}
+function apply(r,how){
+  let n=0;const set=(id,v)=>{v=String(v??'').trim();if(v){$(id).value=v;n++;}};
+  set('#f_title',r.title);
+  if(Array.isArray(r.authors)&&r.authors.length){
+    // match corresponding authors by last name and first initial, since Crossref and PubMed spell given names differently
+    const key=x=>{const q=nameParts(x);return norm(q.last)+'|'+norm(q.given).charAt(0);};
+    const cs=new Set((r.corresponding||[]).map(key));
+    $('#f_authors').value=r.authors.map(x=>String(x).trim()).filter(Boolean).map(x=>cs.has(key(x))?x+' *':x).join('\n');n++;
+  }
+  set('#f_journal',r.journal);set('#f_year',(String(r.year||'').match(/\d{4}/)||[''])[0]);set('#f_volume',r.volume);set('#f_pages',r.pages);
+  set('#f_doi',cleanDoi(r.doi));set('#f_pmid',cleanPmid(r.pmid));if(/^https:\/\//i.test(String(r.url||'')))set('#f_url',r.url);set('#f_abstract',r.abstract);
+  links();queueSave();preview();
+  if(checkDup()){msg('This paper is already in your library (see below).',true);return;}
+  msg(n?`Filled in ${n} fields ${how}. Check them, then ${cur&&cur.isNew?'save':'carry on'}.`:'Nothing could be read from that. Fill the fields by hand.',!n);
+}
+async function fillFrom(text,fromPdf){
+  text=String(text||'').trim();if(!text){msg('Paste a PMID, DOI, BibTeX or RIS first.',true);return;}
+  $('#fillBtn').disabled=true;
+  try{
+    if(!fromPdf&&/^\s*@\w+\s*[{(]/.test(text)){msg('Reading the BibTeX…');apply(await enrich(parseBib(text)),'from the BibTeX');return;}
+    if(!fromPdf&&/^(TY|PMID|TI|T1|AU|FAU)\s*-/m.test(text)){msg('Reading the citation…');apply(await enrich(parseTagged(text)),'from the citation file');return;}
+    const pm=fromPdf?null:text.match(/^(?:PMID:?\s*)?(\d{1,9})$/i)||text.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/i);
+    if(pm){msg('Looking it up in PubMed…');apply(await fetchPubmed(pm[1]),'from PubMed');return;}
+    const doi=findDoi(text);
+    if(doi){
+      msg('Looking it up in Crossref…');
+      let r;try{r=await fetchCrossref(doi);}catch(e){const p=await doiToPmid(doi);if(!p)throw e;r=await fetchPubmed(p);}
+      apply(await enrich(r),r.pmid?'from Crossref and PubMed':'from Crossref');return;
+    }
+    msg(fromPdf?'No DOI was found in this PDF. Paste its PMID or DOI instead.':'No PMID, DOI, BibTeX or RIS was found in that. Try the PMID or DOI on its own.',true);
+  }catch(e){
+    msg(e.message==='notfound'?'That PMID or DOI was not found. Check it for typos.':'The lookup failed. Check your internet connection and try again.',true);
+  }finally{$('#fillBtn').disabled=false;}
+}
+$('#fillBtn').addEventListener('click',()=>fillFrom($('#paste').value,false));
+$('#paste').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&/^\s*\S+\s*$/.test(e.target.value)){e.preventDefault();fillFrom(e.target.value,false);}});
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+async function pdfText(file){
+  if(!window.pdfjsLib){await addScript(PDFJS+'pdf.min.js');await addScript(PDFJS+'pdf.worker.min.js');}
+  const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';
+  const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  let out='';try{const m=await doc.getMetadata();if(m?.info?.Title)out+='PDF title field: '+m.info.Title+'\n';}catch(e){}
+  for(let i=1;i<=Math.min(2,doc.numPages);i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();out+=tc.items.map(it=>it.str+(it.hasEOL?'\n':' ')).join('')+'\n';}
+  return out;
+}
+async function handleFile(file){
+  if(!file)return;
+  if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){
+    attachPdf(file);
+    msg('Reading the PDF…');
+    let t='';
+    try{t=await pdfText(file);}catch(e){msg('That PDF could not be opened. Paste its PMID or DOI instead.',true);return;}
+    if(t.replace(/\s/g,'').length<40){msg('This PDF has no readable text (it may be a scan). Paste its PMID or DOI instead.',true);return;}
+    await fillFrom(t,true);
+  }else{await fillFrom(await file.text(),false);}
+}
+$('#file').addEventListener('change',e=>{handleFile(e.target.files[0]);e.target.value='';});
+const drop=$('#drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');handleFile(e.dataTransfer.files[0]);});
+
+// ---------- import a whole library from EndNote, Zotero or Mendeley (RIS, BibTeX, EndNote XML, PubMed .nbib) ----------
+// Notes from Zotero arrive as HTML; keep the text with its line breaks
+function htmlText(s){
+  s=String(s||'');if(!/[<&]/.test(s))return s.trim();
+  const d=new DOMParser().parseFromString('<body>'+s.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|li|h\d)>/gi,'\n')+'</body>','text/html');
+  return d.body.textContent.replace(/\n{3,}/g,'\n\n').trim();
+}
+// BibTeX accents and escapes: {\"o} → ö, \& → &, -- → –
+const TEX_MARK={'"':'̈',"'":'́','`':'̀','^':'̂','~':'̃','=':'̄','.':'̇',u:'̆',v:'̌',H:'̋',c:'̧',k:'̨',r:'̊'};
+function decodeTeX(s){
+  return String(s).replace(/\{?\\(["'`^~=.uvHckr])\s*\{?\\?([A-Za-z])\}?\}?/g,(m,a,ch)=>(ch==='i'?'i':ch)+TEX_MARK[a]).normalize('NFC')
+    .replace(/\\([&%$#_])/g,'$1').replace(/\{\\ss\}|\\ss\b/g,'ß').replace(/\\(o|O|aa|AA|ae|AE|l|L)\b\s*/g,(m,x)=>({o:'ø',O:'Ø',aa:'å',AA:'Å',ae:'æ',AE:'Æ',l:'ł',L:'Ł'})[x]).replace(/---/g,'—').replace(/--/g,'–');
+}
+function endNoteXml(t){
+  const d=new DOMParser().parseFromString(t,'application/xml');if(d.querySelector('parsererror'))return [];
+  const tx=(el,s)=>el.querySelector(s)?.textContent.replace(/\s+/g,' ').trim()||'';
+  return [...d.querySelectorAll('record')].map(r=>{
+    const an=tx(r,'accession-num');
+    return {title:tx(r,'titles > title'),authors:[...r.querySelectorAll('contributors > authors > author')].map(a=>a.textContent.trim()).filter(Boolean),
+      journal:tx(r,'periodical > full-title')||tx(r,'titles > secondary-title')||tx(r,'alt-periodical > full-title'),
+      year:tx(r,'dates > year'),volume:tx(r,'volume'),pages:tx(r,'pages'),doi:tx(r,'electronic-resource-num'),
+      pmid:/^\d{5,9}$/.test(an)?an:'',url:[...r.querySelectorAll('urls url')].map(u=>u.textContent.trim()).find(u=>/^https:\/\//i.test(u))||'',
+      abstract:r.querySelector('abstract')?.textContent.trim()||'',tags:[...r.querySelectorAll('keywords > keyword')].map(k=>k.textContent.trim()).filter(Boolean),
+      notes:[r.querySelector('research-notes')?.textContent,r.querySelector('notes')?.textContent].map(htmlText).filter(Boolean).join('\n\n'),label:tx(r,'label')};
+  });
+}
+function refsFromText(t){
+  t=String(t||'').replace(/^﻿/,'');
+  if(/<record[\s>]/.test(t)&&/<records>|<xml/.test(t))return endNoteXml(t);
+  if(/^\s*@\w+\s*[{(]/m.test(t))return t.split(/(?=^\s*@\w+\s*[{(])/m).filter(e=>/^\s*@(?!comment|string|preamble)\w+\s*[{(]/i.test(e)).map(e=>parseBib(decodeTeX(e)));
+  if(/^TY\s+-/m.test(t))return t.split(/^ER\s+-.*$/m).filter(r=>/^TY\s+-/m.test(r)).map(parseTagged);
+  if(/^PMID-/m.test(t))return t.split(/\r?\n(?=PMID-)/).filter(r=>/^PMID-/m.test(r)).map(parseTagged);
+  return [];
+}
+// One record from another program → a Reading Room paper (or null if it has no title)
+function refToPaper(r){
+  const s=v=>String(v??'').replace(/\s+/g,' ').trim();
+  const title=s(r.title).replace(/^\{|\}$/g,'');if(!title)return null;
+  const status=Object.keys(STATUS).find(k=>norm(STATUS[k])===norm(s(r.label)))||'read';
+  const tags=[];for(const t of r.tags||[]){const v=s(t).slice(0,60);if(v&&!tags.some(x=>norm(x)===norm(v)))tags.push(v);}
+  const url=s(r.url);
+  return {title,authors:(r.authors||[]).map(s).filter(Boolean),journal:s(r.journal),year:(s(r.year).match(/\d{4}/)||[''])[0],volume:s(r.volume),
+    pages:s(r.pages).replace(/\s*-+\s*/,'–'),doi:cleanDoi(r.doi),pmid:cleanPmid(r.pmid),url:/^https:\/\//i.test(url)?url:'',abstract:String(r.abstract||'').trim(),
+    notes:String(r.notes||'').trim(),tags:tags.slice(0,20),status,corresponding:[],projects:F.project&&projById(F.project)?[F.project]:[],pdf:null};
+}
+function refMsg(t,err){const m=$('#refMsg');m.textContent=t;m.style.color=err?'var(--alert)':'';}
+$('#refFile').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  if(mode==='firebase'&&!col){refMsg('Sign in first, then import.',true);return;}
+  refMsg('Reading '+file.name+'…');
+  let recs;
+  try{recs=refsFromText(await file.text());}catch(err){console.error(err);recs=[];}
+  const found=recs.map(refToPaper).filter(Boolean);
+  if(!found.length){refMsg('No references were found in that file. Export from EndNote, Zotero or Mendeley as RIS, BibTeX or EndNote XML and try again.',true);return;}
+  // skip papers already in the library, and repeats inside the file
+  const fresh=[],have=new Set(),now=Date.now();let dups=0;
+  for(const p of found){
+    const d=findDup(p,null);if(d){dups++;have.add(d.id);continue;}
+    if(findDup(p,null,fresh)){dups++;continue;}
+    fresh.push({...p,id:newId()});
+  }
+  const entries=fresh.map(({id,...b},i)=>[id,{...b,added:now-i,edited:now}]);
+  // importing into a project: papers already in Library still join the project
+  const pj=F.project&&projById(F.project);let linked=0;
+  if(pj)for(const id of have){const q=papers.find(x=>x.id===id);if(q&&!(q.projects||[]).includes(pj.id)){const {id:_,...b}=q;entries.push([id,{...b,projects:[...(b.projects||[]),pj.id],edited:now}]);linked++;}}
+  try{await putMany(entries);}
+  catch(err){console.error(err);refMsg(/quota/i.test(err&&err.message||'')?'Not imported: this browser\'s storage for this page is full. Try a smaller part of your library, or set up Firebase.':saveErr(err),true);return;}
+  const n=fresh.length,pl=k=>`${k} paper${k===1?'':'s'}`;
+  const text=(n?`Imported ${pl(n)}${pj?` into Library and “${pj.name}”`:''}.`:`Nothing new: ${dups===1?'that paper is':`all ${dups} papers are`} already in your library.`)+
+    (n&&dups?` Skipped ${dups} duplicate${dups===1?'':'s'} (already in your library or repeated in the file).`:'')+(linked?` Added ${pl(linked)} you already had to “${pj.name}”.`:'');
+  refMsg(text);toast(text);
+});
+document.addEventListener('click',e=>{if(e.target.closest('[data-import-refs]')){togglePop('savePop',true);$('#refBox').scrollIntoView({block:'nearest'});$('#refImportLbl').focus?.();}});
+
+// Start: Firebase if config.js has settings, otherwise this browser
+render();
+if(CFG&&CFG.apiKey)useFirebase();else useLocal();
+}
+</script>
+</body>
+</html>
