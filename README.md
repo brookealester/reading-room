@@ -10,6 +10,8 @@ save to. Nothing is sent to the site's owner or anyone else.
 - Paper details autofill from **PubMed** and **Crossref**, which are free public records.
 - The **Instructions** tab at the top of the app explains everything below in more detail.
 
+<img src="screenshot.png" width="600" alt="Reading Room showing a library of six papers as cards, with reading status, tags and author filters on the left">
+
 ## Latest update (December 2026)
 
 - **A cleaner look**, with new fonts and a **Softer** contrast option in **Appearance** if black on white
@@ -152,6 +154,7 @@ paper with notes is about 5 KB, which is room for roughly 200,000 papers.
 |---|---|
 | `index.html` | The whole app |
 | `config.js` | Optional Firebase settings (`null` by default) |
+| `screenshot.png` | The picture at the top of this page |
 
 ## Credits
 
